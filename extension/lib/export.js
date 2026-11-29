@@ -8,8 +8,20 @@ function FBX_fixText(m) {
   return { ...m, text: a && !FBX_CIPHER_RE.test(a[1]) ? a[1] : null, textWasEncrypted: true };
 }
 
+// সব message ঠিক করা: নিজের লেখা, তারপর reply-র quote (FB-এর replyMessageText-ও cipher হতে পারে)
+// → যার reply, সেই message export-এ থাকলে তার আসল লেখা।
+function FBX_fixAll(messages) {
+  const fixed = messages.map(FBX_fixText);
+  const textById = new Map(fixed.map((m) => [m.id, m.text]));
+  return fixed.map((m) => {
+    if (!m.reply || typeof m.reply.text !== 'string' || !FBX_CIPHER_RE.test(m.reply.text)) return m;
+    const t = textById.get(m.reply.messageId);
+    return { ...m, reply: { ...m.reply, text: t && !FBX_CIPHER_RE.test(t) ? t : null, textWasEncrypted: true } };
+  });
+}
+
 function FBX_buildExport(meta, messages, mediaMeta, runLog = [], ctx = {}) {
-  messages = messages.map(FBX_fixText);
+  messages = FBX_fixAll(messages);
   const thread = ctx.thread || (meta && meta.thread) || null;
   const last = ctx.last || null;
   const names = (meta && meta.names) || {};

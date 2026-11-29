@@ -47,7 +47,7 @@ async function load() {
     (a.timestampMs ?? 0) - (b.timestampMs ?? 0) ||
     String(a.sortKey?.[0] ?? '').localeCompare(String(b.sortKey?.[0] ?? ''), undefined, { numeric: true }) ||
     String(a.sortKey?.[1] ?? '').localeCompare(String(b.sortKey?.[1] ?? ''), undefined, { numeric: true }));
-  DATA = { meta: meta || { names: {} }, messages: messages.map(FBX_fixText), mediaMeta, urls };
+  DATA = { meta: meta || { names: {} }, messages: FBX_fixAll(messages), mediaMeta, urls };
   render();
   $('progress').textContent = '';
 }
@@ -164,7 +164,7 @@ function render() {
     if (m.reply) {
       const rs = seqOf.get(m.reply.messageId);
       const rname = m.reply.toName || nameOf(m.reply.toUserId) || '';
-      const txt = (m.reply.text || (m.reply.attachmentType ? '[attachment]' : '…')).slice(0, 300);
+      const txt = (m.reply.text || (m.reply.textWasEncrypted ? '[লেখা পাওয়া যায়নি: পুরোনো message, এই export-এ নেই]' : m.reply.attachmentType ? '[attachment]' : '…')).slice(0, 300);
       parts.push(`<div class="reply">↩ ${esc(rname)}: ${rs ? `<a class="rl" data-t="${rs}" href="#m${rs}">${esc(txt)} (#${rs.toLocaleString()})</a>` : esc(txt)}</div>`);
     }
     if (m.isUnsent) {
