@@ -63,8 +63,8 @@ extension/             the Chrome extension (MV3)
 1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the `extension/` folder.
 2. Open a conversation at `facebook.com/messages/t/<id>` (or `/messages/e2ee/t/<id>`) and reload the tab once.
 3. Click the extension icon → **Start**. Keep the tab in front and don't scroll while it runs.
-4. When it finishes (or after **Stop**), click **Export chat.json** and **Export media**. Files go to your Downloads folder.
-5. Click **View chat / make PDF** to open the Messenger-style page, then **Make PDF**.
+4. When it finishes (or after **Stop**), click **View chat / PDF + download**.
+5. On the chat page, click **PDF + all files**: one folder in Downloads gets `chat.pdf`, `chat.json` and `media/`.
 
 Everything stays on your computer. Captured data is kept in the extension's own storage, so a page reload doesn't lose it. Press **Start** again to continue; duplicates are merged by message id.
 

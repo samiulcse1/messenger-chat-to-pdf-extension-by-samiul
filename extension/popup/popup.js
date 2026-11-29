@@ -72,7 +72,6 @@ async function render() {
   $('resumed').textContent = s && s.thread === thread ? (s.resumed || 0) + (s.resuming ? ' (ফিরছে…)' : '') : 0;
   $('start').disabled = !thread || running;
   $('stop').disabled = !running;
-  $('export').disabled = !thread || stored === 0;
   $('openViewer').disabled = !thread || stored === 0;
   $('clear').disabled = !thread || running || stored === 0;
   if (thread) {
@@ -80,62 +79,10 @@ async function render() {
     const pend = s && s.thread === thread && s.mediaPending ? ` · বাকি ${s.mediaPending}` : '';
     $('media').textContent = `${ms.saved} / ${ms.failed} (${(ms.bytes / 1048576).toFixed(1)} MB)${pend}`;
     mediaSaved = ms.saved;
-    if (!exportingMedia) $('exportMedia').disabled = ms.saved === 0;
   }
 }
 
 // ------------------------------------------------------------ export
-async function doExport() {
-  $('export').disabled = true;
-  busyNote = true;
-  $('note').textContent = 'Export তৈরি হচ্ছে…';
-  try {
-    await chrome.runtime.sendMessage({ from: 'popup', type: 'flush' });
-    const { meta, messages } = await FBX_DB.getThread(thread);
-    const data = FBX_buildExport(meta, messages, await FBX_DB.mediaMeta(thread), (await FBX_DB.getLogs(thread)).map(({ id, ...l }) => ({ ...l, time: new Date(l.at).toISOString() })), { thread, last });
-    const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const day = new Date().toISOString().slice(0, 10);
-    await chrome.downloads.download({ url, filename: `chat-${thread}-${day}.json`, saveAs: false });
-    $('note').textContent = `${data.messages.length.toLocaleString()}টা message export হয়েছে (Downloads)।`;
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  } catch (e) {
-    $('note').textContent = 'Export ব্যর্থ: ' + (e && e.message || e);
-  } finally {
-    $('export').disabled = false;
-    setTimeout(() => { busyNote = false; }, 4000);
-  }
-}
-
-// ------------------------------------------------------------ media export
-const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/aac': 'aac', 'video/mp4': 'mp4', 'video/webm': 'webm' };
-async function doExportMedia() {
-  exportingMedia = true;
-  busyNote = true;
-  $('exportMedia').disabled = true;
-  const folder = `chat-${thread}-media`;
-  let n = 0;
-  try {
-    await chrome.runtime.sendMessage({ from: 'popup', type: 'flush' });
-    await FBX_DB.eachMedia(thread, async (m) => {
-      if (!m.blob) return;
-      const ext = EXT[m.mime] || (m.mime && m.mime.split('/')[1]) || 'bin';
-      const url = URL.createObjectURL(m.blob);
-      await chrome.downloads.download({ url, filename: `${folder}/${m.key}.${ext.replace(/[^a-z0-9]/gi, '')}`, saveAs: false, conflictAction: 'overwrite' });
-      setTimeout(() => URL.revokeObjectURL(url), 120000);
-      n++;
-      $('note').textContent = `media export: ${n}/${mediaSaved}…`;
-    });
-    $('note').textContent = `${n}টা media file Downloads/${folder}/-এ গেছে।`;
-  } catch (e) {
-    $('note').textContent = 'Media export ব্যর্থ: ' + (e && e.message || e);
-  } finally {
-    exportingMedia = false;
-    $('exportMedia').disabled = false;
-    setTimeout(() => { busyNote = false; }, 4000);
-  }
-}
-
 // ------------------------------------------------------------ init
 (async () => {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -164,10 +111,8 @@ async function doExportMedia() {
   };
   $('stop').onclick = () => chrome.runtime.sendMessage({ from: 'popup', type: 'stop', tabId: tab.id });
   $('openViewer').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('viewer/viewer.html') + '?thread=' + encodeURIComponent(thread) });
-  $('export').onclick = doExport;
-  $('exportMedia').onclick = doExportMedia;
   $('clear').onclick = async () => {
-    if (!confirm('এই chat-এর জমানো সব message আর media মুছে যাবে। আগে Export করে রেখেছেন তো?')) return;
+    if (!confirm('এই chat-এর জমানো সব message আর media মুছে যাবে। আগে "PDF + সব file download" করে রেখেছেন তো?')) return;
     await FBX_DB.clearThread(thread);
     await chrome.storage.session.remove('status:' + tab.id);
     await send('reset');

@@ -10,10 +10,10 @@
     <strong id="tbTitle">Chat</strong>
     <input id="search" type="search" placeholder="খুঁজুন… (Enter = পরেরটা)">
     <span id="searchInfo"></span>
-    <label><input type="checkbox" id="optImages" checked> ছবি</label>
-    <label title="voice, video আর chat.json PDF-এর ভেতরে (Adobe/Foxit-এ খোলে)"><input type="checkbox" id="optAttach" checked> file ভেতরে</label>
-    <label title="বড় ছবি ১৬০০px JPEG করে PDF-এ বসানো — file অনেক ছোট হয় (আসল ছবি Export media-তে থাকে)"><input type="checkbox" id="optCompress" checked> PDF ছোট</label>
-    <button id="makePdf" class="primary">PDF বানান</button>
+    <label title="টিক তুললে chat-এ আর PDF-এ ছবি থাকবে না (শুধু লেখা)"><input type="checkbox" id="optImages" checked> ছবি দেখাও</label>
+    <label title="voice, video আর chat.json PDF file-এর ভেতরেও রাখা (Adobe/Foxit-এ attachment হিসেবে খোলে; folder-এ আলাদা file তো থাকবেই)"><input type="checkbox" id="optAttach" checked> voice/video PDF-এর ভেতরেও</label>
+    <label title="বড় ছবি PDF-এ ১৬০০px JPEG হিসেবে বসে, PDF হালকা হয় (আসল ছবি media folder-এ থাকে)"><input type="checkbox" id="optCompress" checked> PDF হালকা করো</label>
+    <button id="makePdf" class="primary" title="Downloads-এ একটা folder: chat.pdf + chat.json + media">PDF + সব file download</button>
     <span id="progress"></span>
   </header>
   <main id="chat">
