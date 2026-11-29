@@ -29,3 +29,8 @@ dist/
 *.log
 Thumbs.db
 .DS_Store
+
+# private notes (only in the private workspace)
+USER-MESSAGES*.md
+publish-sync.ps1
+PUBLISH-SYNC.cmd
