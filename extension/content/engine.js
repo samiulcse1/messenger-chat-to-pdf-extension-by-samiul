@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.6.0';
+  const VERSION = '0.7.0';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -949,7 +949,7 @@
         state.note = `নতুন কিছু আসেনি (${misses}/${maxMisses}), আবার চেষ্টা…`;
         if (misses >= maxMisses) {
           state.status = 'stalled';
-          state.note = 'অনেকক্ষণ নতুন কিছু আসেনি, কিন্তু chat-এর শুরুর চিহ্ন দেখা যায়নি। উপরে নিজে দেখে নিন: শুরু হলে Export করুন, না হলে "নিচে যাও" টিক তুলে আবার Start দিন।';
+          state.note = 'অনেকক্ষণ নতুন কিছু আসেনি, কিন্তু chat-এর শুরুর চিহ্ন দেখা যায়নি। উপরে নিজে দেখে নিন: শুরু হলে PDF বানান, না হলে "শুরুতে একদম নিচে" টিক তুলে আবার Start দিন।';
           break;
         }
       } else {

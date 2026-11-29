@@ -7,19 +7,24 @@
 </head>
 <body>
   <header class="toolbar no-print">
-    <strong id="tbTitle">Chat</strong>
-    <input id="search" type="search" placeholder="খুঁজুন… (Enter = পরেরটা)">
+    <div class="tb-brand"><span class="logo">💬</span><strong id="tbTitle">Chat</strong></div>
+    <input id="search" type="search" data-i18n-ph="v_search">
     <span id="searchInfo"></span>
-    <label title="টিক তুললে chat-এ আর PDF-এ ছবি থাকবে না (শুধু লেখা)"><input type="checkbox" id="optImages" checked> ছবি দেখাও</label>
-    <label title="voice, video আর chat.json PDF-এর ভেতরে attachment হিসেবে (Adobe Reader/Foxit-এ খোলে; Chrome-এর PDF viewer দেখায় না)"><input type="checkbox" id="optAttach" checked> voice/video PDF-এর ভেতরে</label>
-    <label title="বড় ছবি PDF-এ ১৬০০px JPEG হিসেবে বসে — PDF অনেক হালকা হয়, ছবির মান সামান্য কমে"><input type="checkbox" id="optCompress"> PDF হালকা করো</label>
-    <button id="makePdf" class="primary" title="Downloads-এ একটা PDF file">PDF download</button>
-    <span id="progress"></span>
+    <div class="tb-opts">
+      <!-- শুধু switch-এ click করলে বদলায় -->
+      <span class="o" data-i18n-title="v_images_t"><input type="checkbox" class="sw" id="optImages" checked><span data-i18n="v_images"></span></span>
+      <span class="o" data-i18n-title="v_attach_t"><input type="checkbox" class="sw" id="optAttach" checked><span data-i18n="v_attach"></span></span>
+      <span class="o" data-i18n-title="v_compress_t"><input type="checkbox" class="sw" id="optCompress"><span data-i18n="v_compress"></span></span>
+    </div>
+    <div class="lang"><button data-lang="en">EN</button><button data-lang="bn">বাংলা</button></div>
+    <button id="makePdf" class="btn-pdf" data-i18n="v_pdf">PDF download</button>
+    <div id="progress" class="progress"></div>
   </header>
   <main id="chat">
-    <p class="loading">লোড হচ্ছে…</p>
+    <p class="loading" data-i18n="v_loading">লোড হচ্ছে…</p>
   </main>
   <script src="../db.js"></script>
+  <script src="../lib/i18n.js"></script>
   <script src="../lib/pdf-lib.min.js"></script>
   <script src="../lib/export.js"></script>
   <script src="viewer.js"></script>

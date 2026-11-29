@@ -37,11 +37,12 @@ let OUTLINE = []; // [{level, title, id}] — PDF bookmark (মাস → দি
 const CHUNK = 1200; // PDF ভাগে ভাগে print (README D9): প্রতি ভাগে ~১২০০ message, দিনের শেষে কাটা
 
 async function load() {
+  await FBX_loadLang(); // ভাষা আগে, তারপর page আঁকা
   if (!thread) { $('chat').innerHTML = '<p class="loading">কোন chat তা জানা যায়নি (URL-এ thread নেই)।</p>'; return; }
   const { meta, messages } = await FBX_DB.getThread(thread);
   const mediaMeta = await FBX_DB.mediaMeta(thread);
   const urls = {};
-  $('progress').textContent = 'media লোড হচ্ছে…';
+  $('progress').textContent = t('v_loadingMedia');
   await FBX_DB.eachMedia(thread, async (m) => { if (m.blob) urls[m.key] = { url: URL.createObjectURL(m.blob), mime: m.mime, size: m.size }; });
   messages.sort((a, b) =>
     (a.timestampMs ?? 0) - (b.timestampMs ?? 0) ||
@@ -65,13 +66,13 @@ function attHtml(a, m) {
   switch (a.kind) {
     case 'image': case 'gif': case 'sticker':
       return media ? `<img class="${a.kind === 'sticker' ? 'sticker' : 'photo'}" src="${media.url}" data-size="${media.size || 0}" alt="${esc(a.alt || a.label || a.kind)}" decoding="async">`
-        : `<span class="missing">🖼 ${a.kind} (পাওয়া যায়নি)</span>`;
+        : `<span class="missing">🖼 ${a.kind} (${esc(t('v_notFound'))})</span>`;
     case 'audio':
       return media ? `<audio controls preload="none" src="${media.url}"></audio>${label(`🎤 voice ${dur(a.durationMs)} · ${file}`)}<span class="no-print file">🎤 ${dur(a.durationMs)}</span>`
-        : `<span class="missing">🎤 voice ${dur(a.durationMs)} (পাওয়া যায়নি)</span>`;
+        : `<span class="missing">🎤 voice ${dur(a.durationMs)} (${esc(t('v_notFound'))})</span>`;
     case 'video':
       return media ? `<video controls preload="metadata" src="${media.url}"></video>${label(`🎬 video ${dur(a.durationMs)} · ${file}`)}`
-        : `<span class="missing">🎬 video ${dur(a.durationMs)} (পাওয়া যায়নি)</span>`;
+        : `<span class="missing">🎬 video ${dur(a.durationMs)} (${esc(t('v_notFound'))})</span>`;
     case 'xma': {
       const t = a.title || a.label || '';
       const d = a.description || a.subtitle || (!t ? a.text : '') || '';
@@ -126,13 +127,13 @@ function render() {
   let out = [];
   out.push(`<section class="cover">
     <h1>${esc(title)}</h1>
-    <div class="sub">Messenger chat export</div>
+    <div class="sub">${esc(t('c_sub'))}</div>
     <table>
-      <tr><td>অংশগ্রহণকারী</td><td class="people">${[...people.values()].map((p) => `<span>${esc(p.name)} (${p.n.toLocaleString()})</span>`).join('')}</td></tr>
-      <tr><td>সময়কাল</td><td>${esc(fullTime(first && first.timestampMs))}<br>→ ${esc(fullTime(last && last.timestampMs))}</td></tr>
-      <tr><td>মোট message</td><td>${messages.length.toLocaleString()}</td></tr>
-      <tr><td>ছবি / voice / video</td><td>${images} / ${voices} / ${videos}${missing ? ` · পাওয়া যায়নি: ${missing}` : ''}</td></tr>
-      <tr><td>Export</td><td>${esc(fullTime(Date.now()))} · Messenger Chat Exporter ${esc(chrome.runtime.getManifest().version)}</td></tr>
+      <tr><td>${esc(t('c_people'))}</td><td class="people">${[...people.values()].map((p) => `<span>${esc(p.name)} (${p.n.toLocaleString()})</span>`).join('')}</td></tr>
+      <tr><td>${esc(t('c_period'))}</td><td>${esc(fullTime(first && first.timestampMs))}<br>→ ${esc(fullTime(last && last.timestampMs))}</td></tr>
+      <tr><td>${esc(t('c_total'))}</td><td>${messages.length.toLocaleString()}</td></tr>
+      <tr><td>${esc(t('c_media'))}</td><td>${images} / ${voices} / ${videos}${missing ? ` · ${esc(t('c_missing'))}: ${missing}` : ''}</td></tr>
+      <tr><td>${esc(t('c_export'))}</td><td>${esc(fullTime(Date.now()))} · Messenger Chat Exporter ${esc(chrome.runtime.getManifest().version)}</td></tr>
     </table>
   </section>`);
 
@@ -199,11 +200,11 @@ function render() {
     prev = m;
   }
   if (missingList.length) {
-    out.push(`<section class="appendix"><h2 class="month" id="missing-media"><a class="anc" href="#missing-media">পাওয়া যায়নি এমন media (${missingList.length})</a></h2>
-      <p class="sub">এগুলো capture-এর সময় নামানো যায়নি। Chat-এ ওই জায়গায় আবার run দিলে যোগ হতে পারে।</p>
-      <table><tr><th>#</th><th>সময়</th><th>কে</th><th>ধরন</th></tr>${missingList.map((x) =>
+    out.push(`<section class="appendix"><h2 class="month" id="missing-media"><a class="anc" href="#missing-media">${t('m_missingTitle')} (${missingList.length})</a></h2>
+      <p class="sub">${esc(t('m_missingSub'))}</p>
+      <table><tr><th>#</th><th>${esc(t('m_time'))}</th><th>${esc(t('m_who'))}</th><th>${esc(t('m_kind'))}</th></tr>${missingList.map((x) =>
         `<tr><td><a class="rl" data-t="${x.seq}" href="#m${x.seq}">#${x.seq.toLocaleString()}</a></td><td>${esc(fullTime(x.t))}</td><td>${esc(x.who)}</td><td>${esc(x.kind)}</td></tr>`).join('')}</table></section>`);
-    OUTLINE.push({ level: 1, title: `পাওয়া যায়নি এমন media (${missingList.length})`, id: 'missing-media' });
+    OUTLINE.push({ level: 1, title: `${t('m_missingTitle')} (${missingList.length})`, id: 'missing-media' });
   }
   chunks.push(out.join(''));
   $('chat').innerHTML = chunks.map((h, k) => `<section class="chunk" data-k="${k}">${h}</section>`).join('');
@@ -222,7 +223,7 @@ $('search').addEventListener('keydown', (e) => {
   document.querySelectorAll('.hit').forEach((n) => n.classList.remove('hit'));
   if (!q) { $('searchInfo').textContent = ''; return; }
   if (!hits.q || hits.q !== q) { hits = [...document.querySelectorAll('.msg')].filter((n) => n.dataset.q.includes(q)); hits.q = q; hitAt = -1; }
-  if (!hits.length) { $('searchInfo').textContent = 'পাওয়া যায়নি'; return; }
+  if (!hits.length) { $('searchInfo').textContent = t('v_notFound'); return; }
   hitAt = (hitAt + 1) % hits.length;
   const n = hits[hitAt];
   n.classList.add('hit');
@@ -233,5 +234,13 @@ $('optImages').onchange = applyOpts;
 
 // ---- PDF: viewer/pdf.js (ভাগে ভাগে print → জোড়া → bookmark, link, page নম্বর, attachment)
 $('makePdf').onclick = () => FBX_makePdf();
+
+(async () => {
+  await FBX_loadLang();
+  FBX_applyI18n();
+  for (const b of document.querySelectorAll('.lang button')) {
+    b.onclick = async () => { await FBX_setLang(b.dataset.lang); FBX_applyI18n(); if (DATA) render(); };
+  }
+})();
 
 load().catch((e) => { $('chat').innerHTML = `<p class="loading">লোড করা যায়নি: ${esc(e && e.message || e)}</p>`; });

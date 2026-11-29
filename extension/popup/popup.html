@@ -6,52 +6,65 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header>
-    <h1>Messenger Chat Exporter</h1>
-    <span id="status" class="pill">…</span>
+  <header class="hero">
+    <div class="brand">
+      <div class="logo">💬</div>
+      <div>
+        <h1 data-i18n="appName">Messenger Chat Exporter</h1>
+        <div class="tag" data-i18n="tagline"></div>
+      </div>
+    </div>
+    <div class="hero-right">
+      <div class="lang"><button data-lang="en">EN</button><button data-lang="bn">বাংলা</button></div>
+      <span id="status" class="pill">…</span>
+    </div>
   </header>
-  <div id="warn" class="warn" hidden></div>
+
+  <div id="warn" class="warn" hidden>
+    <span id="warnText"></span>
+  </div>
 
   <div class="cols">
     <section class="stats">
-      <div><span class="k">জমা message</span><span id="stored">0</span></div>
-      <div><span class="k">batch</span><span id="batches">0</span></div>
-      <div><span class="k">সবচেয়ে পুরোনো</span><span id="oldest">–</span></div>
-      <div><span class="k">সবচেয়ে নতুন</span><span id="newest">–</span></div>
-      <div><span class="k">সময় লেগেছে</span><span id="elapsed">–</span></div>
-      <div><span class="k">media (save / ব্যর্থ)</span><span id="media">–</span></div>
-      <div><span class="k">media পাওয়া যায়নি</span><span id="missing">0</span></div>
-      <div><span class="k">memory (FB tab)</span><span id="heap">–</span></div>
-      <div><span class="k">reload-এর পর resume</span><span id="resumed">0</span></div>
+      <div class="big">
+        <span class="k" data-i18n="s_stored"></span>
+        <span id="stored" class="num">0</span>
+        <span class="range"><span id="oldest">–</span> → <span id="newest">–</span></span>
+      </div>
+      <div class="card c1"><span class="k" data-i18n="s_elapsed"></span><span id="elapsed" class="v">–</span></div>
+      <div class="card c2"><span class="k" data-i18n="s_batches"></span><span id="batches" class="v">0</span></div>
+      <div class="card c3 wide"><span class="k" data-i18n="s_media"></span><span id="media" class="v">–</span></div>
+      <div class="card c4"><span class="k" data-i18n="s_missing"></span><span id="missing" class="v">0</span></div>
+      <div class="card c5"><span class="k" data-i18n="s_resumed"></span><span id="resumed" class="v">0</span></div>
+      <div class="card c6 wide"><span class="k" data-i18n="s_heap"></span><span id="heap" class="v">–</span></div>
     </section>
 
     <section class="side">
-      <!-- শুধু ছোট বাক্সে click করলে বদলাবে (লেখায় click করলে নয়) -->
-      <div class="opt"><input type="checkbox" id="fromBottom" checked><span>শুরুতে একদম নিচে (সবচেয়ে নতুন message-এ) যাও</span></div>
-      <div class="opt"><input type="checkbox" id="fetchMedia" checked><span>ছবি/voice নিশ্চিতভাবে নামাও <em>(একটু ধীর; voice-এর জন্য শব্দ ছাড়া play চাপে)</em></span></div>
-      <div class="opt"><input type="checkbox" id="guard" checked><span>Reload guard: FB reload করতে চাইলে আটকাও <em>(উপরে হলুদ "debugging" bar দেখাবে, Cancel চাপবেন না)</em></span></div>
+      <!-- শুধু switch-এ click করলে বদলায় (লেখায় click করলে নয়) -->
+      <div class="opt"><input type="checkbox" class="sw" id="fromBottom" checked><span data-i18n="o_fromBottom"></span></div>
+      <div class="opt"><input type="checkbox" class="sw" id="fetchMedia" checked><span><span data-i18n="o_fetchMedia"></span><em data-i18n="o_fetchMedia_sub"></em></span></div>
+      <div class="opt"><input type="checkbox" class="sw" id="guard" checked><span><span data-i18n="o_guard"></span><em data-i18n="o_guard_sub"></em></span></div>
 
       <div class="btns">
-        <button id="start" class="primary">Start</button>
-        <button id="stop">Stop</button>
+        <button id="start" class="btn go" data-i18n="b_start">Start</button>
+        <button id="stop" class="btn stop" data-i18n="b_stop">Stop</button>
       </div>
+      <button id="openViewer" class="btn pdf full" data-i18n="b_viewer"></button>
       <div class="btns">
-        <button id="openViewer" class="primary" title="Messenger-এর মতো chat খুলবে; সেখান থেকে এক click-এ PDF download">Chat দেখুন / PDF download</button>
-      </div>
-      <div class="btns">
-        <button id="clear" class="danger">এই chat-এর data মুছুন</button>
+        <button id="reload" class="btn ghost" data-i18n="b_reload" data-i18n-title="reload_hint"></button>
+        <button id="clear" class="btn danger" data-i18n="b_clear"></button>
       </div>
     </section>
   </div>
 
   <p id="note" class="note"></p>
   <details id="logBox">
-    <summary>Run log (শেষ ৮টা ঘটনা)</summary>
+    <summary data-i18n="log_title"></summary>
     <ol id="log"></ol>
   </details>
-  <p class="hint">চলার সময় FB tab দেখা যায় এমনভাবে রাখুন (minimize নয়), নিজে scroll বা click করবেন না। Popup বন্ধ করলেও কাজ চলবে। FB reload হলে extension নিজেই আবার শুরু করবে। শুধু Stop করে থাকলে: "নিচে যাও" টিক তুলে Start।</p>
+  <p class="hint" data-i18n="hint"></p>
   <script src="../db.js"></script>
-  <script src="../lib/export.js"></script>
+  <script src="../lib/i18n.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

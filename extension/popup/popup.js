@@ -1,12 +1,8 @@
 const $ = (id) => document.getElementById(id);
 let tab = null;
 let thread = null;
-let last = null;
-let mediaSaved = 0;
-let exportingMedia = false;
-let busyNote = false; // export চলার সময় note যেন status-এ ঢাকা না পড়ে
-
-const STATUS_BN = { idle: 'প্রস্তুত', running: 'চলছে…', done: 'শেষ ✓', stalled: 'থেমে আছে (শেষ কিনা নিশ্চিত নয়)', stopped: 'থামানো', error: 'সমস্যা' };
+let warnKey = null; // শেষ সতর্কবার্তা (ভাষা বদলালে আবার দেখানোর জন্য)
+let warnVars = null;
 
 function threadFromUrl(u) {
   try {
@@ -14,36 +10,36 @@ function threadFromUrl(u) {
     return m ? m[1] : null;
   } catch { return null; }
 }
-const fmt = (iso) => (iso ? new Date(iso).toLocaleString() : '–');
+const fmt = (iso) => (iso ? new Date(iso).toLocaleString(FBX_LANG === 'en' ? 'en-GB' : 'bn-BD', { dateStyle: 'medium', timeStyle: 'short' }) : '–');
 function dur(ms) {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
 }
 
-function warn(text) { $('warn').hidden = !text; $('warn').textContent = text || ''; }
+function warn(key, vars) {
+  warnKey = key; warnVars = vars || null;
+  $('warn').hidden = !key;
+  $('warnText').textContent = key ? t(key, vars) : '';
+}
 
 // content script না থাকলে (tab আগে খোলা, বা Chrome inject করেনি) popup নিজেই বসায়।
-// তখন blob hook (document_start) দেরিতে বসে, তাই E2EE ছবি/voice-এর জন্য F5 করে চালানো ভালো।
-let injected = false;
 async function inject() {
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content/engine.js'], world: 'MAIN' });
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content/bridge.js'] });
-  injected = true;
 }
 async function send(cmd, args) {
   const msg = { to: 'engine', cmd, args };
   try {
     await chrome.tabs.sendMessage(tab.id, msg);
     return true;
-  } catch (e1) {
+  } catch {
     try {
       await inject();
       await chrome.tabs.sendMessage(tab.id, msg);
-      warn('Extension এই tab-এ নিজে চালু করা হলো। ভালো ফলের জন্য (E2EE ছবি/voice) পরে একবার F5 দিয়ে আবার খুলুন।');
+      warn('w_injected');
       return true;
     } catch (e2) {
-      warn('Extension এই tab-এ চালু করা যাচ্ছে না। Chrome-এর কারণ: ' + ((e2 && e2.message) || e2) +
-        ' | chrome://extensions-এ দেখুন: extension চালু আছে কিনা, "Errors" আছে কিনা, আর Details → Site access = "On all sites"।');
+      warn('w_cantRun', { err: (e2 && e2.message) || e2 });
       return false;
     }
   }
@@ -52,67 +48,75 @@ async function send(cmd, args) {
 async function render() {
   const key = 'status:' + tab.id;
   const s = (await chrome.storage.session.get(key))[key];
+  const mine = s && s.thread === thread;
   const stored = thread ? await FBX_DB.count(thread) : 0;
-  last = s || null;
-  const running = s && s.status === 'running' && s.thread === thread;
-  $('status').textContent = s && s.thread === thread ? (STATUS_BN[s.status] || s.status) : STATUS_BN.idle;
+  const running = mine && s.status === 'running';
+  const st = mine ? s.status : 'idle';
+  $('status').textContent = t('st_' + st) || st;
+  $('status').className = 'pill ' + st;
   $('stored').textContent = stored.toLocaleString();
-  $('batches').textContent = s && s.thread === thread ? s.batches : 0;
-  $('oldest').textContent = fmt(s && s.thread === thread && s.oldest);
-  $('newest').textContent = fmt(s && s.thread === thread && s.newest);
-  $('elapsed').textContent = s && s.startedAt && s.thread === thread ? dur((running ? Date.now() : s.at) - s.startedAt) : '–';
-  if (!busyNote) $('note').textContent = (s && s.thread === thread && s.note) || '';
-  $('missing').textContent = s && s.thread === thread ? (s.missingMedia || 0) : 0;
+  $('batches').textContent = mine ? s.batches : 0;
+  $('oldest').textContent = fmt(mine && s.oldest);
+  $('newest').textContent = fmt(mine && s.newest);
+  $('elapsed').textContent = mine && s.startedAt ? dur((running ? Date.now() : s.at) - s.startedAt) : '–';
+  $('note').textContent = mine ? FBX_note(s.note) : '';
+  $('missing').textContent = mine ? (s.missingMedia || 0) : 0;
   $('heap').textContent = s && s.heapMB ? s.heapMB + ' MB' : '–';
+  $('resumed').textContent = mine ? (s.resumed || 0) + (s.resuming ? ' (' + t('returning') + ')' : '') : 0;
   if (thread && $('logBox').open) {
-    const LOG_BN = { start: 'শুরু', end: 'শেষ', reload: 'FB reload', 'reload-blocked': 'reload আটকানো হলো', 'reload-allowed': 'reload হতে দেওয়া হলো', resume: 'আবার শুরু', stall: 'সাড়া নেই', 'stall-reload': 'আটকে যাওয়ায় reload', beforeunload: 'page ছাড়ার চেষ্টা', pageload: 'page load', 'debugger-detached': 'guard বন্ধ (debugger)', 'guard-failed': 'guard চালু হয়নি', 'resume-failed': 'আবার শুরু হয়নি', 'navigation-requested': 'navigation' };
     const logs = (await FBX_DB.getLogs(thread)).slice(-8).reverse();
-    $('log').innerHTML = logs.map((l) => `<li>${new Date(l.at).toLocaleTimeString()} · ${LOG_BN[l.kind] || l.kind}${l.kind === 'end' && l.detail ? ' (' + String(l.detail).slice(0, 60).replace(/</g, '&lt;') + ')' : ''}</li>`).join('') || '<li>এখনো কিছু নেই</li>';
+    $('log').innerHTML = logs.map((l) => `<li>${new Date(l.at).toLocaleTimeString()} · ${t('lg_' + l.kind) === 'lg_' + l.kind ? l.kind : t('lg_' + l.kind)}${l.kind === 'end' && l.detail ? ' (' + FBX_note(String(l.detail)).slice(0, 70).replace(/</g, '&lt;') + ')' : ''}</li>`).join('') || `<li>${t('log_empty')}</li>`;
   }
-  $('resumed').textContent = s && s.thread === thread ? (s.resumed || 0) + (s.resuming ? ' (ফিরছে…)' : '') : 0;
   $('start').disabled = !thread || running;
   $('stop').disabled = !running;
   $('openViewer').disabled = !thread || stored === 0;
   $('clear').disabled = !thread || running || stored === 0;
+  $('reload').disabled = !tab || !/^https:\/\/www\.(facebook|messenger)\.com\//.test(tab.url || '');
   if (thread) {
     const ms = await FBX_DB.mediaStats(thread);
-    const pend = s && s.thread === thread && s.mediaPending ? ` · বাকি ${s.mediaPending}` : '';
+    const pend = mine && s.mediaPending ? ` · ${t('left')} ${s.mediaPending}` : '';
     $('media').textContent = `${ms.saved} / ${ms.failed} (${(ms.bytes / 1048576).toFixed(1)} MB)${pend}`;
-    mediaSaved = ms.saved;
   }
 }
 
-// ------------------------------------------------------------ export
 // ------------------------------------------------------------ init
 (async () => {
+  await FBX_loadLang();
+  FBX_applyI18n();
+  for (const b of document.querySelectorAll('.lang button')) {
+    b.onclick = async () => { await FBX_setLang(b.dataset.lang); FBX_applyI18n(); if (warnKey) warn(warnKey, warnVars); render(); };
+  }
+
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   thread = tab && tab.url ? threadFromUrl(tab.url) : null;
-  if (!tab || !/^https:\/\/www\.(facebook|messenger)\.com\//.test(tab.url || '')) {
-    warn('facebook.com/messages (বা messenger.com)-এ একটা chat খুলে তারপর এই popup খুলুন।');
-  } else if (!thread) {
-    warn('কোনো chat খোলা নেই। বাঁ দিক থেকে একটা chat বেছে নিন।');
-  } else {
-    send('status');
-  }
+  if (!tab || !/^https:\/\/www\.(facebook|messenger)\.com\//.test(tab.url || '')) warn('w_notFb');
+  else if (!thread) warn('w_noChat');
+  else send('status');
 
   // settings মনে রাখা
   const st = (await chrome.storage.local.get('settings')).settings || {};
   for (const id of ['fetchMedia', 'guard']) {
     if (typeof st[id] === 'boolean') $(id).checked = st[id];
-    $(id).onchange = () => { st[id] = $(id).checked; chrome.storage.local.set({ settings: st }); };
+    $(id).onchange = async () => {
+      const cur = (await chrome.storage.local.get('settings')).settings || {};
+      cur[id] = $(id).checked;
+      chrome.storage.local.set({ settings: cur });
+    };
   }
   // Start/Stop background-এর মাধ্যমে (reload হলে resume, guard, log সব সেখানে)
   $('start').onclick = async () => {
     if (!(await send('status'))) return; // engine আছে কিনা (না থাকলে inject)
     const args = { fromBottom: $('fromBottom').checked, fetchMedia: $('fetchMedia').checked, guard: $('guard').checked };
     const r = await chrome.runtime.sendMessage({ from: 'popup', type: 'start', tabId: tab.id, thread, args });
-    if (!r || !r.ok) warn('Start পাঠানো যায়নি। Tab একবার F5 দিয়ে আবার চেষ্টা করুন।');
+    if (!r || !r.ok) warn('w_startFail');
     setTimeout(render, 300);
   };
   $('stop').onclick = () => chrome.runtime.sendMessage({ from: 'popup', type: 'stop', tabId: tab.id });
+  // F5-এর বদলে: এক click-এ chat page reload (তারপর popup বন্ধ, কারণ page নতুন করে load হয়)
+  $('reload').onclick = async () => { await chrome.tabs.reload(tab.id); window.close(); };
   $('openViewer').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('viewer/viewer.html') + '?thread=' + encodeURIComponent(thread) });
   $('clear').onclick = async () => {
-    if (!confirm('এই chat-এর জমানো সব message আর media মুছে যাবে। আগে PDF download করে রেখেছেন তো?')) return;
+    if (!confirm(t('confirm_clear'))) return;
     await FBX_DB.clearThread(thread);
     await chrome.storage.session.remove('status:' + tab.id);
     await send('reset');

@@ -223,7 +223,7 @@
           creationDate: m.timestampMs ? new Date(m.timestampMs) : new Date(),
         });
         total += bytes.length; n++;
-        if (n % 10 === 0) progress(`file ভেতরে বসছে: ${n} (${MB(total)})`);
+        if (n % 10 === 0) progress(t('p_attachN', { n, mb: MB(total) }));
       }
     }
     return { n, total, skipped };
@@ -255,7 +255,7 @@
       const out = await PDFDocument.create();
       const destMap = new Map();
       for (let k = 0; k < sections.length; k++) {
-        progress(`PDF: ভাগ ${k + 1}/${sections.length} print হচ্ছে…`);
+        progress(t('p_print', { k: k + 1, n: sections.length }));
         sections.forEach((s, i) => s.classList.toggle('off', i !== k));
         // ভাগের বাইরের reply → চেনা যায় এমন URL (জোড়ার পর আসল page-এ link বসবে)
         const swapped = [];
@@ -269,7 +269,7 @@
         const bytes = await printChunk(target);
         restore();
         for (const [a, h] of swapped) a.setAttribute('href', h);
-        progress(`PDF: ভাগ ${k + 1}/${sections.length} জোড়া হচ্ছে (${MB(bytes.length)})…`);
+        progress(t('p_merge', { k: k + 1, n: sections.length, mb: MB(bytes.length) }));
         const src = await PDFDocument.load(bytes);
         const base = out.getPageCount();
         const refIdx = new Map(src.getPages().map((p, i) => [p.ref.toString(), i]));
@@ -285,13 +285,13 @@
       }
       sections.forEach((s) => s.classList.remove('off'));
 
-      progress('PDF: link, bookmark আর page নম্বর বসছে…');
+      progress(t('p_links'));
       const links = fixLinks(out, destMap);
       const marks = buildOutline(out, OUTLINE, destMap);
       await pageNumbers(out);
       let att = { n: 0, total: 0, skipped: 0 };
       if (document.getElementById('optAttach').checked) {
-        progress('PDF: voice/video/chat.json ভেতরে বসছে…');
+        progress(t('p_attach'));
         att = await attachFiles(out);
       }
       out.setTitle(document.title);
@@ -300,20 +300,19 @@
       out.setProducer('pdf-lib + Chrome print engine');
       out.setCreationDate(new Date());
 
-      progress('PDF: file তৈরি হচ্ছে…');
+      progress(t('p_save'));
       const bytes = await out.save({ addDefaultPage: false });
       await dl(new Blob([bytes], { type: 'application/pdf' }), pdfName);
       const secs = Math.round((Date.now() - t0) / 1000);
-      progress(`✓ Downloads/${pdfName} — ${MB(bytes.length)}, ${out.getPageCount()} page, bookmark ${marks} মাস, link ${links.fixed}` +
-        `${att.n ? `, ভেতরে voice/video ${att.n}টা + chat.json` : ''}${att.skipped ? `, সীমার কারণে বাদ ${att.skipped}` : ''} · ${secs}s`);
+      progress(t('p_done', { name: pdfName, mb: MB(bytes.length), pages: out.getPageCount(), marks, links: links.fixed, att: att.n ? t('p_doneAtt', { n: att.n }) : '', secs }));
     } catch (e) {
       console.error(e);
       sections.forEach((s) => s.classList.remove('off'));
       if (!attached) {
-        progress(`স্বয়ংক্রিয় PDF হয়নি (${(e && e.message) || e})। Print dialog খুলছে: Destination = "Save as PDF", More settings → Background graphics ✓।`);
+        progress(t('p_fallback', { err: (e && e.message) || e }));
         setTimeout(() => window.print(), 800);
       } else {
-        progress('PDF বানাতে সমস্যা: ' + ((e && e.message) || e));
+        progress(t('p_error', { err: (e && e.message) || e }));
       }
     } finally {
       if (attached) { try { await chrome.debugger.detach(target); } catch { /* */ } }
