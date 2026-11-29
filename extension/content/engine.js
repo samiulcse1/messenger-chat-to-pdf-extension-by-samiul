@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.3.6';
+  const VERSION = '0.3.7';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -354,7 +354,11 @@
 
   const MEDIA_KINDS = ['image', 'video', 'gif', 'sticker', 'audio'];
   // src নেই, বা শুধু data: preview (E2EE-র ছোট ছবি) → পূর্ণ file আনার চেষ্টা দরকার
-  const needsFull = (a) => MEDIA_KINDS.includes(a.kind) && (!a.src || a.src.startsWith('data:'));
+  // v0.3.6 E2EE run: data: ছবির size = filesize হুবহু → এগুলো পূর্ণ ছবি, viewer লাগে না।
+  // শুধু filesize-এর চেয়ে অনেক ছোট data: হলে (সত্যিকারের preview) viewer চেষ্টা।
+  const dataBytes = (src) => { const i = src.indexOf(','); return i < 0 ? 0 : Math.floor((src.length - i - 1) * 3 / 4); };
+  const needsFull = (a) => MEDIA_KINDS.includes(a.kind) &&
+    (!a.src || (a.src.startsWith('data:') && a.src.length > 60 && a.filesize && dataBytes(a.src) < a.filesize * 0.7));
   function typeOf(rec) {
     if (rec.isUnsent) return 'unsent';
     const k = rec.attachments.map((a) => a.kind);
