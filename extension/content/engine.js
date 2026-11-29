@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.3.3';
+  const VERSION = '0.3.5';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -179,7 +179,7 @@
     return out;
   }
 
-  const FB_KIND = { 1: 'sticker', 2: 'media', 5: 'audio', 7: 'xma' };
+  const FB_KIND = { 1: 'sticker', 2: 'media', 4: 'video', 5: 'audio', 7: 'xma' }; // 4 = video (v0.3.4 run: playableUrl video/mp4, dashManifest)
   // attachment object-এর সব primitive field (decode করা); বড় string ছাঁটা
   function plain(o) {
     const out = {};
@@ -304,19 +304,20 @@
     const fiberAtts = (fd.atts || []).map(attFromFiber);
     const pool = media.slice();
     for (const a of fiberAtts) {
-      if (a.kind === 'media' || a.kind === 'audio') {
-        const want = a.kind === 'audio' ? ['audio'] : ['image', 'video', 'gif', 'sticker'];
+      if (['media', 'audio', 'video', 'sticker'].includes(a.kind)) {
+        // DOM-এর একই ধরনের media-র সঙ্গে জোড়া (নাহলে একই video দুবার গোনা হয়)
+        const want = { audio: ['audio'], video: ['video'], sticker: ['sticker', 'image', 'gif'] }[a.kind] || ['image', 'video', 'gif', 'sticker'];
         const i = pool.findIndex((m) => want.includes(m.kind));
         if (i >= 0) {
           const m = pool.splice(i, 1)[0];
           a.src = m.src;
-          a.kind = m.kind;
+          if (a.kind === 'media') a.kind = m.kind;
           if (m.poster) a.poster = m.poster;
           if (!a.durationMs && m.durationMs) a.durationMs = m.durationMs;
           if (m.alt) a.alt = m.alt;
         } else if (a.kind === 'media') {
           a.kind = (a.durationMs || 0) > 0 ? 'video' : 'image'; // এখনো load হয়নি
-        } else a.kind = 'audio';
+        }
       }
       if (a.fileUrl && a.kind !== 'xma' && (!a.src || !/^(blob|data):/.test(a.src))) {
         if (a.src && a.src !== a.fileUrl) a.previewSrc = a.src;
