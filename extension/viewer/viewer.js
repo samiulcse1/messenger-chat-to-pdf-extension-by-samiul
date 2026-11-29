@@ -33,6 +33,8 @@ const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'im
 const extOf = (mime) => (EXT[mime] || (mime && mime.split('/')[1]) || 'bin').replace(/[^a-z0-9]/gi, '');
 
 let DATA = null;
+let OUTLINE = []; // [{level, title, id}] — PDF bookmark (মাস → দিন)
+const CHUNK = 1200; // PDF ভাগে ভাগে print (README D9): প্রতি ভাগে ~১২০০ message, দিনের শেষে কাটা
 
 async function load() {
   if (!thread) { $('chat').innerHTML = '<p class="loading">কোন chat তা জানা যায়নি (URL-এ thread নেই)।</p>'; return; }
@@ -86,6 +88,12 @@ function render() {
   const { meta, messages } = DATA;
   const seqOf = new Map();
   messages.forEach((m, i) => seqOf.set(m.id, i + 1));
+  // যেগুলোর reply আছে → PDF-এ লাফের জায়গা (named destination) লাগবে
+  const targets = new Set();
+  for (const m of messages) { const t = m.reply && seqOf.get(m.reply.messageId); if (t) targets.add(t); }
+  OUTLINE = [];
+  const chunks = [];
+  let inChunk = 0;
 
   // ---- cover
   const people = new Map();
@@ -107,7 +115,7 @@ function render() {
   const title = [...people.values()].filter((p) => p.name !== 'You').map((p) => p.name).join(', ') || 'Chat';
   document.title = 'Chat — ' + title;
   $('tbTitle').textContent = title;
-  const out = [];
+  let out = [];
   out.push(`<section class="cover">
     <h1>${esc(title)}</h1>
     <div class="sub">Messenger chat export</div>
@@ -128,10 +136,21 @@ function render() {
     if (m.timestampMs) {
       const d = new Date(m.timestampMs);
       const mk = `${d.getFullYear()}-${d.getMonth()}`;
-      if (mk !== lastMonth) { out.push(`<h2 class="month" id="mon-${mk}">${esc(monthName(d))}</h2>`); lastMonth = mk; lastDay = null; }
       const dk = dayKey(d);
-      if (dk !== lastDay) { out.push(`<h3 class="day" id="day-${dk}">${esc(dayName(d))}</h3>`); lastDay = dk; prev = null; }
+      // নতুন দিনে, আর যথেষ্ট message জমলে → নতুন ভাগ
+      if (dk !== lastDay && inChunk >= CHUNK) { chunks.push(out.join('')); out = []; inChunk = 0; }
+      if (mk !== lastMonth) {
+        out.push(`<h2 class="month" id="mon-${mk}"><a class="anc" href="#mon-${mk}">${esc(monthName(d))}</a></h2>`);
+        OUTLINE.push({ level: 1, title: monthName(d), id: `mon-${mk}` });
+        lastMonth = mk; lastDay = null;
+      }
+      if (dk !== lastDay) {
+        out.push(`<h3 class="day" id="day-${dk}"><a class="anc" href="#day-${dk}">${esc(dayName(d))}</a></h3>`);
+        OUTLINE.push({ level: 2, title: dayName(d), id: `day-${dk}` });
+        lastDay = dk; prev = null;
+      }
     }
+    inChunk++;
     if (m.type === 'system') {
       out.push(`<div class="system" id="m${seq}">#${seq.toLocaleString()} · ${esc(m.text || '')}</div>`);
       prev = null;
@@ -146,7 +165,7 @@ function render() {
       const rs = seqOf.get(m.reply.messageId);
       const rname = m.reply.toName || nameOf(m.reply.toUserId) || '';
       const txt = (m.reply.text || (m.reply.attachmentType ? '[attachment]' : '…')).slice(0, 300);
-      parts.push(`<div class="reply">↩ ${esc(rname)}: ${rs ? `<a href="#m${rs}">${esc(txt)} (#${rs.toLocaleString()})</a>` : esc(txt)}</div>`);
+      parts.push(`<div class="reply">↩ ${esc(rname)}: ${rs ? `<a class="rl" data-t="${rs}" href="#m${rs}">${esc(txt)} (#${rs.toLocaleString()})</a>` : esc(txt)}</div>`);
     }
     if (m.isUnsent) {
       parts.push(`<div class="bubble unsent">${esc(m.unsentLabel || 'Unsent message')}</div>`);
@@ -164,12 +183,14 @@ function render() {
     if (m.isEdited) flags.push('edited');
     if (m.isForwarded) flags.push('forwarded');
     if (m.isUnsent && m.unsentTimestampMs) flags.push('unsent ' + fullTime(m.unsentTimestampMs).slice(11, 19));
-    parts.push(`<div class="meta"><span class="seq">#${seq.toLocaleString()}</span><span>${esc(fullTime(m.timestampMs))}</span>${flags.map((f) => `<span class="flag">${esc(f)}</span>`).join('')}</div>`);
+    const seqHtml = targets.has(seq) ? `<a class="anc" href="#m${seq}">#${seq.toLocaleString()}</a>` : `#${seq.toLocaleString()}`;
+    parts.push(`<div class="meta"><span class="seq">${seqHtml}</span><span>${esc(fullTime(m.timestampMs))}</span>${flags.map((f) => `<span class="flag">${esc(f)}</span>`).join('')}</div>`);
     parts.push(`<div class="fbid">${esc(m.id)}</div>`);
     out.push(`<div class="msg${me ? ' me' : ''}" id="m${seq}" data-q="${esc(((m.text || '') + ' ' + who).toLowerCase())}">${parts.join('')}</div>`);
     prev = m;
   }
-  $('chat').innerHTML = out.join('');
+  chunks.push(out.join(''));
+  $('chat').innerHTML = chunks.map((h, k) => `<section class="chunk" data-k="${k}">${h}</section>`).join('');
   applyOpts();
 }
 
@@ -196,82 +217,7 @@ $('search').addEventListener('keydown', (e) => {
 $('optImages').onchange = applyOpts;
 $('optRaw').onchange = applyOpts;
 
-// ---- PDF
-async function waitImages() {
-  const imgs = [...document.querySelectorAll('img')];
-  let n = 0;
-  for (const im of imgs) {
-    im.loading = 'eager';
-    try { await im.decode(); } catch { /* ভাঙা ছবি বাদ */ }
-    if (++n % 50 === 0) $('progress').textContent = `ছবি প্রস্তুত: ${n}/${imgs.length}`;
-  }
-}
-function b64ToBytes(b64) {
-  const bin = atob(b64);
-  const u8 = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  return u8;
-}
-
-$('makePdf').onclick = async () => {
-  const btn = $('makePdf');
-  // file বাছাই আগে (click-এর সঙ্গে সঙ্গে, নাহলে browser অনুমতি দেয় না)
-  let handle = null;
-  const day = new Date().toISOString().slice(0, 10);
-  try {
-    handle = await window.showSaveFilePicker({ suggestedName: `chat-${thread}-${day}.pdf`, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
-  } catch (e) {
-    if (e && e.name === 'AbortError') return;
-  }
-  btn.disabled = true;
-  const tab = await chrome.tabs.getCurrent();
-  const target = { tabId: tab.id };
-  let attached = false;
-  try {
-    $('progress').textContent = 'ছবি প্রস্তুত হচ্ছে…';
-    await waitImages();
-    await chrome.debugger.attach(target, '1.3');
-    attached = true;
-    $('progress').textContent = 'PDF তৈরি হচ্ছে (বড় chat-এ কয়েক মিনিট লাগতে পারে)…';
-    const opts = {
-      printBackground: true, preferCSSPageSize: true, transferMode: 'ReturnAsStream',
-      displayHeaderFooter: true,
-      headerTemplate: '<span></span>',
-      footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#888"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
-      generateDocumentOutline: true, // h2 (মাস) → h3 (দিন) bookmark
-    };
-    let res;
-    try { res = await chrome.debugger.sendCommand(target, 'Page.printToPDF', opts); } catch (e) {
-      delete opts.generateDocumentOutline; // পুরোনো Chrome-এ নেই
-      res = await chrome.debugger.sendCommand(target, 'Page.printToPDF', opts);
-    }
-    // stream করে disk-এ লেখা (২০০MB হলেও পুরোটা RAM-এ রাখতে হয় না, README D10)
-    const writable = handle ? await handle.createWritable() : null;
-    const chunks = [];
-    let total = 0;
-    for (;;) {
-      const r = await chrome.debugger.sendCommand(target, 'IO.read', { handle: res.stream, size: 4 * 1024 * 1024 });
-      const bytes = r.base64Encoded ? b64ToBytes(r.data) : new TextEncoder().encode(r.data);
-      total += bytes.length;
-      if (writable) await writable.write(bytes); else chunks.push(bytes);
-      $('progress').textContent = `PDF লেখা হচ্ছে: ${(total / 1048576).toFixed(1)} MB`;
-      if (r.eof) break;
-    }
-    await chrome.debugger.sendCommand(target, 'IO.close', { handle: res.stream });
-    if (writable) await writable.close();
-    else {
-      const url = URL.createObjectURL(new Blob(chunks, { type: 'application/pdf' }));
-      await chrome.downloads.download({ url, filename: `chat-${thread}-${day}.pdf`, saveAs: false });
-    }
-    $('progress').textContent = `PDF তৈরি হয়েছে (${(total / 1048576).toFixed(1)} MB) ✓`;
-  } catch (e) {
-    console.error(e);
-    $('progress').textContent = 'স্বয়ংক্রিয় PDF হয়নি (' + ((e && e.message) || e) + ')। Print dialog খুলছে: Destination = "Save as PDF", More settings → Background graphics ✓।';
-    setTimeout(() => window.print(), 800);
-  } finally {
-    if (attached) { try { await chrome.debugger.detach(target); } catch { /* */ } }
-    btn.disabled = false;
-  }
-};
+// ---- PDF: viewer/pdf.js (ভাগে ভাগে print → জোড়া → bookmark, link, page নম্বর, attachment)
+$('makePdf').onclick = () => FBX_makePdf();
 
 load().catch((e) => { $('chat').innerHTML = `<p class="loading">লোড করা যায়নি: ${esc(e && e.message || e)}</p>`; });

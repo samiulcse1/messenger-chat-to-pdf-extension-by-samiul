@@ -1,0 +1,83 @@
+// chat.json বানানো — popup (Export) আর viewer (PDF-এর ভেতরে attachment) দুজনেই ব্যবহার করে।
+// ctx = { thread, last } (last = engine-এর শেষ status, captureComplete বোঝার জন্য)
+function FBX_buildExport(meta, messages, mediaMeta, runLog = [], ctx = {}) {
+  const thread = ctx.thread || (meta && meta.thread) || null;
+  const last = ctx.last || null;
+  const names = (meta && meta.names) || {};
+  const selfId = meta && meta.selfId;
+  messages.sort((a, b) =>
+    (a.timestampMs ?? 0) - (b.timestampMs ?? 0) ||
+    String(a.sortKey?.[0] ?? '').localeCompare(String(b.sortKey?.[0] ?? ''), undefined, { numeric: true }) ||
+    String(a.sortKey?.[1] ?? '').localeCompare(String(b.sortKey?.[1] ?? ''), undefined, { numeric: true }));
+
+  const ids = new Set(messages.map((m) => m.id));
+  const people = new Map();
+  let unsent = 0, edited = 0, replies = 0, forwarded = 0, attachments = 0, reacted = 0, system = 0;
+  let mediaSaved = 0, mediaMissing = 0;
+  const kinds = {};
+  const types = {};
+  const nameOf = (id) => (id && selfId && id === selfId ? 'You' : names[id] || null);
+  const out = messages.map((m, idx) => {
+    types[m.type || 'text'] = (types[m.type || 'text'] || 0) + 1;
+    if (m.type === 'system') { system++; const { thread: _t, ...r } = m; return { seq: idx + 1, ...r }; }
+    const isSelf = m.isSelf || (selfId && m.senderId === selfId) || false;
+    const senderName = isSelf ? 'You' : (m.senderName || names[m.senderId] || null);
+    const p = people.get(m.senderId) || { id: m.senderId, name: senderName, isSelf, messageCount: 0 };
+    p.messageCount++;
+    if (!p.name && senderName) p.name = senderName;
+    people.set(m.senderId, p);
+    if (m.isUnsent) unsent++;
+    if (m.isEdited) edited++;
+    if (m.reply) replies++;
+    if (m.isForwarded) forwarded++;
+    const atts = (m.attachments || []).map((a) => {
+      attachments++; kinds[a.kind] = (kinds[a.kind] || 0) + 1;
+      if (!a.mediaKey) return a;
+      const mm = mediaMeta[a.mediaKey];
+      const status = mm && mm.ok ? 'saved' : mm ? 'failed' : 'missing';
+      if (status === 'saved') mediaSaved++; else mediaMissing++;
+      return { ...a, status, savedMime: mm && mm.mime, savedSize: mm && mm.size, error: (mm && mm.error) || undefined };
+    });
+    if ((m.reactions || []).length) reacted++;
+    const { thread: _t, fiberHints: _h, ...rest } = m;
+    return {
+      seq: idx + 1,
+      ...rest,
+      isSelf,
+      senderName,
+      attachments: atts,
+      reactions: (m.reactions || []).map((r) => ({ ...r, byName: nameOf(r.byId) })),
+      reply: m.reply ? { ...m.reply, toName: nameOf(m.reply.toUserId), inExport: ids.has(m.reply.messageId) } : null,
+    };
+  });
+
+  return {
+    format: 'fbx-chat',
+    formatVersion: 1,
+    exporter: 'Messenger Chat Exporter ' + chrome.runtime.getManifest().version,
+    exportedAt: new Date().toISOString(),
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    thread,
+    selfId: selfId || null,
+    participants: [...people.values()].filter((p) => p.id).sort((a, b) => b.messageCount - a.messageCount),
+    stats: {
+      messages: out.length,
+      first: out[0]?.time ?? null,
+      last: out[out.length - 1]?.time ?? null,
+      types, unsent, edited, replies, forwarded, system,
+      attachments, attachmentKinds: kinds, mediaSaved, mediaMissing, messagesWithReactions: reacted,
+      captureComplete: !!(last && last.thread === thread && last.status === 'done'),
+      lastRunStatus: last && last.thread === thread ? last.status : null,
+    },
+    notes: [
+      'time = UTC ISO; timestampMs = epoch ms (FB-এর নিজের মান)।',
+      'seq = ক্রমিক নম্বর। type = text | image | video | voice | sticker | gif | share | link | file | unsent | system।',
+      'attachments[].mediaKey = Export media-র file-এর নাম (<mediaKey>.<ext>); status = saved | failed | missing। fb = FB-এর attachment-এর সব field।',
+      'reactions = [{emoji, byId, byName, time}]। system = call log/nickname ইত্যাদি (সময় আনুমানিক, কাছের message থেকে)।',
+      'raw = FB message object-এর সব primitive field (int64 decode করা)।',
+      'runLog = run-এর ঘটনা (start, reload, reload-blocked, resume, stall, end) — reload-এর কারণ বোঝার জন্য।',
+    ],
+    runLog,
+    messages: out,
+  };
+}

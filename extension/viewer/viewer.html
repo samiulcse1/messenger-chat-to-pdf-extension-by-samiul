@@ -12,6 +12,7 @@
     <span id="searchInfo"></span>
     <label><input type="checkbox" id="optImages" checked> ছবি</label>
     <label><input type="checkbox" id="optRaw"> FB id দেখাও</label>
+    <label title="voice, video আর chat.json PDF-এর ভেতরে (Adobe/Foxit-এ খোলে)"><input type="checkbox" id="optAttach" checked> file ভেতরে</label>
     <button id="makePdf" class="primary">PDF বানান</button>
     <span id="progress"></span>
   </header>
@@ -19,6 +20,9 @@
     <p class="loading">লোড হচ্ছে…</p>
   </main>
   <script src="../db.js"></script>
+  <script src="../lib/pdf-lib.min.js"></script>
+  <script src="../lib/export.js"></script>
   <script src="viewer.js"></script>
+  <script src="pdf.js"></script>
 </body>
 </html>

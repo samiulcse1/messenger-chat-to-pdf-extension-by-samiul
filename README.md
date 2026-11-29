@@ -2,7 +2,7 @@
 
 A Chrome extension (Manifest V3) that exports an entire Facebook Messenger conversation, including text, photos, stickers, emoji, voice notes, videos, replies, reactions and exact timestamps, into **one** searchable, Messenger-styled PDF.
 
-> **Status:** 🚧 Alpha (v0.4). Captures a full conversation (text, exact timestamps, senders, replies, edits/unsends, reactions, photos, videos, voice notes), guards against Facebook's auto-reload and resumes on its own, and renders a Messenger-style page that prints to a single PDF with date bookmarks and clickable replies. Embedding voice/video files inside the PDF is next.
+> **Status:** 🚧 Alpha (v0.5). Captures a full conversation (text, exact timestamps, senders, replies, edits/unsends, reactions, photos, videos, voice notes), guards against Facebook's auto-reload and resumes on its own, and builds one PDF: Messenger-style pages printed in chunks and merged, with month/day bookmarks, clickable replies across the whole file, page numbers, and voice notes, videos and `chat.json` embedded as attachments.
 
 ---
 
@@ -54,7 +54,8 @@ extension/             the Chrome extension (MV3)
   background.js        service worker: stores batches, fetches media
   db.js                IndexedDB store (messages, threads, media)
   popup/               Start / Stop / Export UI
-  viewer/              Messenger-style chat page and single-file PDF export
+  viewer/              Messenger-style chat page and PDF pipeline (chunked print → merge)
+  lib/                 pdf-lib 1.17.1 (MIT, unmodified) and shared export code
 ```
 
 ## Using the extension (alpha)
@@ -83,8 +84,8 @@ The probe outputs only structure: key names, value types, lengths, timestamps an
 | 1 | MV3 skeleton, capture engine, IndexedDB, resume, `chat.json` export | 🚧 mostly done (v0.3) |
 | 1.5 | Reload guard, diagnostics, fast resume | 🚧 v0.4 (block reload, auto-resume, watchdog, run log) |
 | 2 | Media download queue (OPFS) | 🚧 started (photos/videos; voice pending) |
-| 3 | PDF pipeline (chunked render → merge → bookmarks) | 🚧 v0.4 (single-pass print, bookmarks, reply links) |
-| 4 | Reply links, attachments, cover page, settings | ⏳ |
+| 3 | PDF pipeline (chunked render → merge → bookmarks) | 🚧 v0.5 (chunked print, merge, bookmarks, cross-chunk reply links) |
+| 4 | Reply links, attachments, cover page, settings | 🚧 v0.5 (attachments, cover page, page numbers) |
 
 ## Privacy & disclaimer
 

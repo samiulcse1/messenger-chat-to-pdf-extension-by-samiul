@@ -86,3 +86,5 @@ h3.day { font-size: 12px; font-weight: 600; color: var(--muted); text-align: cen
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 .print-only, .att .print-only { display: none; }
+a.anc { color: inherit; text-decoration: none; }
+.chunk.off { display: none !important; }
