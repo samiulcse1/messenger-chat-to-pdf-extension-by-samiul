@@ -64,9 +64,11 @@ async function render() {
   if (!busyNote) $('note').textContent = (s && s.thread === thread && s.note) || '';
   $('missing').textContent = s && s.thread === thread ? (s.missingMedia || 0) : 0;
   $('heap').textContent = s && s.heapMB ? s.heapMB + ' MB' : '–';
+  $('resumed').textContent = s && s.thread === thread ? (s.resumed || 0) + (s.resuming ? ' (ফিরছে…)' : '') : 0;
   $('start').disabled = !thread || running;
   $('stop').disabled = !running;
   $('export').disabled = !thread || stored === 0;
+  $('openViewer').disabled = !thread || stored === 0;
   $('clear').disabled = !thread || running || stored === 0;
   if (thread) {
     const ms = await FBX_DB.mediaStats(thread);
@@ -78,7 +80,7 @@ async function render() {
 }
 
 // ------------------------------------------------------------ export
-function buildExport(meta, messages, mediaMeta) {
+function buildExport(meta, messages, mediaMeta, runLog = []) {
   const names = (meta && meta.names) || {};
   const selfId = meta && meta.selfId;
   messages.sort((a, b) =>
@@ -151,7 +153,9 @@ function buildExport(meta, messages, mediaMeta) {
       'attachments[].mediaKey = Export media-র file-এর নাম (<mediaKey>.<ext>); status = saved | failed | missing। fb = FB-এর attachment-এর সব field।',
       'reactions = [{emoji, byId, byName, time}]। system = call log/nickname ইত্যাদি (সময় আনুমানিক, কাছের message থেকে)।',
       'raw = FB message object-এর সব primitive field (int64 decode করা)।',
+      'runLog = run-এর ঘটনা (start, reload, reload-blocked, resume, stall, end) — reload-এর কারণ বোঝার জন্য।',
     ],
+    runLog,
     messages: out,
   };
 }
@@ -163,7 +167,7 @@ async function doExport() {
   try {
     await chrome.runtime.sendMessage({ from: 'popup', type: 'flush' });
     const { meta, messages } = await FBX_DB.getThread(thread);
-    const data = buildExport(meta, messages, await FBX_DB.mediaMeta(thread));
+    const data = buildExport(meta, messages, await FBX_DB.mediaMeta(thread), (await FBX_DB.getLogs(thread)).map(({ id, ...l }) => ({ ...l, time: new Date(l.at).toISOString() })));
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const day = new Date().toISOString().slice(0, 10);
@@ -219,10 +223,22 @@ async function doExportMedia() {
     send('status');
   }
 
+  // settings মনে রাখা
+  const st = (await chrome.storage.local.get('settings')).settings || {};
+  for (const id of ['fetchMedia', 'guard']) {
+    if (typeof st[id] === 'boolean') $(id).checked = st[id];
+    $(id).onchange = () => { st[id] = $(id).checked; chrome.storage.local.set({ settings: st }); };
+  }
+  // Start/Stop background-এর মাধ্যমে (reload হলে resume, guard, log সব সেখানে)
   $('start').onclick = async () => {
-    if (await send('start', { fromBottom: $('fromBottom').checked, fetchMedia: $('fetchMedia').checked })) setTimeout(render, 300);
+    if (!(await send('status'))) return; // engine আছে কিনা (না থাকলে inject)
+    const args = { fromBottom: $('fromBottom').checked, fetchMedia: $('fetchMedia').checked, guard: $('guard').checked };
+    const r = await chrome.runtime.sendMessage({ from: 'popup', type: 'start', tabId: tab.id, thread, args });
+    if (!r || !r.ok) warn('Start পাঠানো যায়নি। Tab একবার F5 দিয়ে আবার চেষ্টা করুন।');
+    setTimeout(render, 300);
   };
-  $('stop').onclick = () => send('stop');
+  $('stop').onclick = () => chrome.runtime.sendMessage({ from: 'popup', type: 'stop', tabId: tab.id });
+  $('openViewer').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('viewer/viewer.html') + '?thread=' + encodeURIComponent(thread) });
   $('export').onclick = doExport;
   $('exportMedia').onclick = doExportMedia;
   $('clear').onclick = async () => {

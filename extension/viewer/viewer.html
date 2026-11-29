@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <title>Chat</title>
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <header class="toolbar no-print">
+    <strong id="tbTitle">Chat</strong>
+    <input id="search" type="search" placeholder="খুঁজুন… (Enter = পরেরটা)">
+    <span id="searchInfo"></span>
+    <label><input type="checkbox" id="optImages" checked> ছবি</label>
+    <label><input type="checkbox" id="optRaw"> FB id দেখাও</label>
+    <button id="makePdf" class="primary">PDF বানান</button>
+    <span id="progress"></span>
+  </header>
+  <main id="chat">
+    <p class="loading">লোড হচ্ছে…</p>
+  </main>
+  <script src="../db.js"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>

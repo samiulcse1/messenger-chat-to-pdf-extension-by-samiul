@@ -19,11 +19,13 @@
     <div><span class="k">media (save / ব্যর্থ)</span><span id="media">–</span></div>
     <div><span class="k">media পাওয়া যায়নি</span><span id="missing">0</span></div>
     <div><span class="k">memory (FB tab)</span><span id="heap">–</span></div>
+    <div><span class="k">reload-এর পর resume</span><span id="resumed">0</span></div>
   </section>
   <p id="note" class="note"></p>
 
   <label class="opt"><input type="checkbox" id="fromBottom" checked> শুরুতে একদম নিচে (সবচেয়ে নতুন message-এ) যাও</label>
   <label class="opt"><input type="checkbox" id="fetchMedia" checked> ছবি/voice নিশ্চিতভাবে নামাও (একটু ধীর; voice-এর জন্য play চাপে, শব্দ ছাড়া)</label>
+  <label class="opt"><input type="checkbox" id="guard" checked> Reload guard: FB reload করতে চাইলে আটকাও (উপরে হলুদ "debugging" bar দেখাবে, Cancel চাপবেন না)</label>
 
   <div class="btns">
     <button id="start" class="primary">Start</button>
@@ -34,9 +36,12 @@
     <button id="exportMedia">Export media</button>
   </div>
   <div class="btns">
+    <button id="openViewer" class="primary">Chat দেখুন / PDF বানান</button>
+  </div>
+  <div class="btns">
     <button id="clear" class="danger">এই chat-এর data মুছুন</button>
   </div>
-  <p class="hint">চলার সময় FB tab সামনে রাখুন, scroll বা click করবেন না। Popup বন্ধ করলেও কাজ চলবে। আবার Start দিলে আগের data-র সঙ্গে মিলিয়ে নেবে (messageId দিয়ে)। Reload হলে: আবার Start। শুধু Stop করে থাকলে: "নিচে যাও" টিক তুলে Start।</p>
+  <p class="hint">চলার সময় FB tab সামনে রাখুন, scroll বা click করবেন না। Popup বন্ধ করলেও কাজ চলবে। আবার Start দিলে আগের data-র সঙ্গে মিলিয়ে নেবে (messageId দিয়ে)। FB reload হলে extension নিজেই আবার শুরু করবে, আগে তোলা অংশ দ্রুত পার হয়ে। শুধু Stop করে থাকলে: "নিচে যাও" টিক তুলে Start।</p>
   <script src="../db.js"></script>
   <script src="popup.js"></script>
 </body>

@@ -2,21 +2,26 @@
 // messages: key = id (FB messageId), index thread · threads: key = thread
 const FBX_DB = (() => {
   const NAME = 'fbx';
-  const VER = 2; // v2: media store
+  const VER = 3; // v2: media store · v3: thread_ts index + logs
   let dbp = null;
 
   function open() {
     if (dbp) return dbp;
     dbp = new Promise((res, rej) => {
       const r = indexedDB.open(NAME, VER);
-      r.onupgradeneeded = () => {
+      r.onupgradeneeded = (ev) => {
         const db = r.result;
+        const tx = r.transaction;
         if (!db.objectStoreNames.contains('messages')) {
           db.createObjectStore('messages', { keyPath: 'id' }).createIndex('thread', 'thread');
         }
         if (!db.objectStoreNames.contains('threads')) db.createObjectStore('threads', { keyPath: 'thread' });
         // media: key = <messageId>_<index>, blob সহ (না পেলে error)
         if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'key' }).createIndex('thread', 'thread');
+        // v3: সবচেয়ে পুরোনো message দ্রুত পাওয়া (reload-এর পর resume), আর run-এর log
+        const ms = tx.objectStore('messages');
+        if (!ms.indexNames.contains('thread_ts')) ms.createIndex('thread_ts', ['thread', 'timestampMs']);
+        if (!db.objectStoreNames.contains('logs')) db.createObjectStore('logs', { keyPath: 'id', autoIncrement: true }).createIndex('thread', 'thread');
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => { dbp = null; rej(r.error); };
@@ -117,9 +122,33 @@ const FBX_DB = (() => {
     }
   }
 
+  // thread-এর সবচেয়ে পুরোনো message-এর সময় (system row-এর সময় null, তাই index-এ নেই)
+  async function oldestTs(thread) {
+    const db = await open();
+    const idx = db.transaction('messages').objectStore('messages').index('thread_ts');
+    return new Promise((res, rej) => {
+      const c = idx.openCursor(IDBKeyRange.bound([thread, 0], [thread, Number.MAX_SAFE_INTEGER]));
+      c.onsuccess = () => res(c.result ? c.result.value.timestampMs : null);
+      c.onerror = () => rej(c.error);
+    });
+  }
+
+  async function addLog(rec) {
+    const db = await open();
+    const tx = db.transaction('logs', 'readwrite');
+    tx.objectStore('logs').add({ at: Date.now(), ...rec });
+    await done(tx);
+  }
+  async function getLogs(thread) {
+    const db = await open();
+    return req(db.transaction('logs').objectStore('logs').index('thread').getAll(thread));
+  }
+
   async function clearThread(thread) {
     const db = await open();
-    const tx = db.transaction(['messages', 'threads', 'media'], 'readwrite');
+    const tx = db.transaction(['messages', 'threads', 'media', 'logs'], 'readwrite');
+    const lc = tx.objectStore('logs').index('thread').openKeyCursor(IDBKeyRange.only(thread));
+    lc.onsuccess = () => { const c = lc.result; if (c) { tx.objectStore('logs').delete(c.primaryKey); c.continue(); } };
     const mc = tx.objectStore('media').index('thread').openKeyCursor(IDBKeyRange.only(thread));
     mc.onsuccess = () => { const c = mc.result; if (c) { tx.objectStore('media').delete(c.primaryKey); c.continue(); } };
     const idx = tx.objectStore('messages').index('thread');
@@ -132,5 +161,5 @@ const FBX_DB = (() => {
     await done(tx);
   }
 
-  return { putBatch, count, getThread, listThreads, clearThread, putMedia, mediaStats, mediaMeta, eachMedia };
+  return { putBatch, count, getThread, listThreads, clearThread, putMedia, mediaStats, mediaMeta, eachMedia, oldestTs, addLog, getLogs };
 })();

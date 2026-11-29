@@ -2,7 +2,7 @@
 
 A Chrome extension (Manifest V3) that exports an entire Facebook Messenger conversation, including text, photos, stickers, emoji, voice notes, videos, replies, reactions and exact timestamps, into **one** searchable, Messenger-styled PDF.
 
-> **Status:** 🚧 Early alpha (v0.3). The extension captures a full conversation to `chat.json` (text, exact timestamps, senders, replies, edits/unsends, reactions with who reacted, system events), and saves photos, videos and voice notes. The full reload guard and the PDF are still in development. See [Roadmap](#roadmap).
+> **Status:** 🚧 Alpha (v0.4). Captures a full conversation (text, exact timestamps, senders, replies, edits/unsends, reactions, photos, videos, voice notes), guards against Facebook's auto-reload and resumes on its own, and renders a Messenger-style page that prints to a single PDF with date bookmarks and clickable replies. Embedding voice/video files inside the PDF is next.
 
 ---
 
@@ -54,6 +54,7 @@ extension/             the Chrome extension (MV3)
   background.js        service worker: stores batches, fetches media
   db.js                IndexedDB store (messages, threads, media)
   popup/               Start / Stop / Export UI
+  viewer/              Messenger-style chat page and single-file PDF export
 ```
 
 ## Using the extension (alpha)
@@ -62,6 +63,7 @@ extension/             the Chrome extension (MV3)
 2. Open a conversation at `facebook.com/messages/t/<id>` (or `/messages/e2ee/t/<id>`) and reload the tab once.
 3. Click the extension icon → **Start**. Keep the tab in front and don't scroll while it runs.
 4. When it finishes (or after **Stop**), click **Export chat.json** and **Export media**. Files go to your Downloads folder.
+5. Click **View chat / make PDF** to open the Messenger-style page, then **Make PDF**.
 
 Everything stays on your computer. Captured data is kept in the extension's own storage, so a page reload doesn't lose it. Press **Start** again to continue; duplicates are merged by message id.
 
@@ -79,9 +81,9 @@ The probe outputs only structure: key names, value types, lengths, timestamps an
 |---|---|---|
 | 0 | Probe the DOM and React data, measure scroll speed, diagnose reloads | ✅ done |
 | 1 | MV3 skeleton, capture engine, IndexedDB, resume, `chat.json` export | 🚧 mostly done (v0.3) |
-| 1.5 | Reload guard, diagnostics, fast resume | ⏳ |
+| 1.5 | Reload guard, diagnostics, fast resume | 🚧 v0.4 (block reload, auto-resume, watchdog, run log) |
 | 2 | Media download queue (OPFS) | 🚧 started (photos/videos; voice pending) |
-| 3 | PDF pipeline (chunked render → merge → bookmarks) | ⏳ |
+| 3 | PDF pipeline (chunked render → merge → bookmarks) | 🚧 v0.4 (single-pass print, bookmarks, reply links) |
 | 4 | Reply links, attachments, cover page, settings | ⏳ |
 
 ## Privacy & disclaimer

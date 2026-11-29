@@ -1,6 +1,6 @@
 # Architecture
 
-> Design document for Messenger Chat → PDF. Status: Phase 1 (alpha capture engine, v0.3). Decisions marked **(verified)** were confirmed on the live site; the rest are planned.
+> Design document for Messenger Chat → PDF. Status: Phase 1.5–3 (alpha, v0.4: capture, reload guard, PDF). Decisions marked **(verified)** were confirmed on the live site; the rest are planned.
 
 ## 1. Requirements
 

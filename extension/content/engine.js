@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.3.7';
+  const VERSION = '0.4.0';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -354,11 +354,8 @@
 
   const MEDIA_KINDS = ['image', 'video', 'gif', 'sticker', 'audio'];
   // src নেই, বা শুধু data: preview (E2EE-র ছোট ছবি) → পূর্ণ file আনার চেষ্টা দরকার
-  // v0.3.6 E2EE run: data: ছবির size = filesize হুবহু → এগুলো পূর্ণ ছবি, viewer লাগে না।
-  // শুধু filesize-এর চেয়ে অনেক ছোট data: হলে (সত্যিকারের preview) viewer চেষ্টা।
-  const dataBytes = (src) => { const i = src.indexOf(','); return i < 0 ? 0 : Math.floor((src.length - i - 1) * 3 / 4); };
-  const needsFull = (a) => MEDIA_KINDS.includes(a.kind) &&
-    (!a.src || (a.src.startsWith('data:') && a.src.length > 60 && a.filesize && dataBytes(a.src) < a.filesize * 0.7));
+  // src নেই → আনার চেষ্টা দরকার। (v0.3.6 E2EE run: data: ছবির size = filesize হুবহু, অর্থাৎ পূর্ণ ছবি)
+  const needsFull = (a) => MEDIA_KINDS.includes(a.kind) && !a.src;
   function typeOf(rec) {
     if (rec.isUnsent) return 'unsent';
     const k = rec.attachments.map((a) => a.kind);
@@ -465,11 +462,12 @@
     for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
     return btoa(s);
   }
-  function queueMedia(rec) {
+  function queueMedia(rec, noFetch) {
     rec.attachments.forEach((a, i) => {
       if (!MEDIA_KINDS.includes(a.kind)) return;
       const key = rec.id + '_' + i;
       a.mediaKey = key;
+      if (noFetch) { a.status = 'queued'; return; } // আগের run-এ save হয়েছে
       if (!a.src && !a._blob) { a.status = 'missing'; return; }
       a.status = 'queued';
       const q = a._blob || !a.src.startsWith('data:') ? 2 : 1;
@@ -569,15 +567,6 @@
         const g = got.splice(best, 1)[0];
         images.push({ att: a, url: g.url, blob: g.blob });
       }
-      if (!images.length && !(ok && domMedia(row).media.some((m) => m.kind !== 'audio' && /^blob:/.test(m.src))) && state.viewerFails < 4) {
-        const v = await viewerGrab(row, want.length);
-        diag.viewer = v.diag;
-        for (const a of want) {
-          if (!v.got.length) break;
-          images.push({ att: a, url: v.got[0].url, blob: v.got.shift().blob });
-        }
-        state.viewerFails = images.length ? 0 : state.viewerFails + 1;
-      }
       const loaded = ok || images.length > 0;
       state.imageFails = loaded ? 0 : state.imageFails + 1;
       diag.imageLoaded = loaded;
@@ -608,57 +597,6 @@
       if (state.voiceFails >= 4) state.voiceNote = 'voice ধরা যাচ্ছে না, এই run-এ voice বাদ (বাকি সব চলছে)';
     }
     return { voice, images, diag };
-  }
-
-  // ছবির box-এ click করে viewer খোলা → নতুন image blob বা viewer-এর বড় <img> → Escape দিয়ে বন্ধ
-  function closeViewer() {
-    const btn = document.querySelector('[role="dialog"] [aria-label="Close" i], [aria-label="Close viewer" i], [role="dialog"] [aria-label="বন্ধ করুন"]');
-    if (btn) { btn.click(); return 'button'; }
-    for (const t of [document.activeElement || document.body, document]) {
-      t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true }));
-    }
-    return 'escape';
-  }
-  async function viewerGrab(row, need) {
-    const diag = {};
-    const got = [];
-    let best = null, area = 0;
-    for (const b of row.querySelectorAll('[role="button"]')) {
-      const r = b.getBoundingClientRect();
-      if (r.width >= 100 && r.height >= 100 && r.width * r.height > area) { best = b; area = r.width * r.height; }
-    }
-    if (!best) { diag.button = null; return { got, diag }; }
-    const dialogsBefore = document.querySelectorAll('[role="dialog"]').length;
-    const l = (url, blob) => { if (/^image\//.test(blob.type || '') && blob.size > 5000) got.push({ url, blob }); };
-    blobListeners.add(l);
-    best.click();
-    await waitFor(() => got.length >= need || bigViewerImg(dialogsBefore), 5000);
-    await sleep(300);
-    blobListeners.delete(l);
-    if (!got.length) {
-      const im = bigViewerImg(dialogsBefore);
-      if (im) {
-        const src = im.currentSrc || im.src;
-        got.push({ url: src, blob: blobs.get(src) || null });
-        diag.viewerImg = src.split(':')[0];
-      }
-    }
-    diag.button = true;
-    diag.got = got.map((g) => (g.blob ? { type: g.blob.type, size: g.blob.size } : 'url'));
-    diag.closed = closeViewer();
-    await sleep(400);
-    if (document.querySelectorAll('[role="dialog"]').length > dialogsBefore) { diag.closed2 = closeViewer(); await sleep(400); }
-    return { got, diag };
-  }
-  function bigViewerImg(dialogsBefore) {
-    const ds = document.querySelectorAll('[role="dialog"]');
-    if (ds.length <= dialogsBefore) return null;
-    for (const im of ds[ds.length - 1].querySelectorAll('img')) {
-      const r = im.getBoundingClientRect();
-      const src = im.currentSrc || im.src || '';
-      if (r.width >= 200 && r.height >= 150 && im.complete && im.naturalWidth > 0 && !src.startsWith('data:')) return im;
-    }
-    return null;
   }
 
   // ছবি না পেলে row-এর গঠনের ছোট নমুনা (লেখা ছাড়া) — পরের fix-এর জন্য
@@ -697,8 +635,10 @@
     startedAt: null,
     stop: false,
     fetchMedia: true,
+    guard: false,          // চলার সময় beforeunload দিয়ে reload আটকানো
+    resumeBeforeMs: null,  // reload-এর পর: এর চেয়ে নতুন message আগেই তোলা আছে
+    resumed: 0,
     imageFails: 0,
-    viewerFails: 0,
     voiceFails: 0,
     voiceNote: '',
   };
@@ -706,7 +646,7 @@
     state.seen.clear(); state.names = {}; state.oldestMs = state.newestMs = null; state.batches = 0;
     state.mediaDone = 0; state.missingMedia = 0; state.system = 0; state.health = null;
     mediaSeen.clear(); mediaTries.clear();
-    state.imageFails = 0; state.viewerFails = 0; state.voiceFails = 0; state.voiceNote = '';
+    state.imageFails = 0; state.voiceFails = 0; state.voiceNote = '';
   }
 
   // facebook.com/messages/t/<id>, /messages/e2ee/t/<id>, messenger.com/t/<id>, /e2ee/t/<id>
@@ -732,6 +672,8 @@
       oldest: isoOf(state.oldestMs),
       newest: isoOf(state.newestMs),
       startedAt: state.startedAt,
+      resuming: !!state.resumeBeforeMs,
+      resumed: state.resumed,
       version: VERSION,
     });
   }
@@ -772,11 +714,12 @@
         state.names[rec.senderId] = rec.senderName;
         names[rec.senderId] = rec.senderName;
       }
-      if (rec.attachments.some(needsFull)) needMedia.push({ row, rec });
+      const old = state.resumeBeforeMs && rec.timestampMs && rec.timestampMs > state.resumeBeforeMs;
+      if (!old && rec.attachments.some(needsFull)) needMedia.push({ row, rec });
       const sig = sigOf(rec);
       if (state.seen.get(rec.id) === sig) continue;
       state.seen.set(rec.id, sig);
-      queueMedia(rec);
+      queueMedia(rec, old);
       if (rec.timestampMs) {
         if (state.oldestMs == null || rec.timestampMs < state.oldestMs) state.oldestMs = rec.timestampMs;
         if (state.newestMs == null || rec.timestampMs > state.newestMs) state.newestMs = rec.timestampMs;
@@ -888,7 +831,7 @@
   }
 
   // ------------------------------------------------------------ main loop
-  async function run({ fromBottom = true, fetchMedia = true, timeoutMs = 10000, maxMisses = 4 } = {}) {
+  async function run({ fromBottom = true, fetchMedia = true, guard = false, resumeBeforeMs = null, resumed = 0, timeoutMs = 10000, maxMisses = 4 } = {}) {
     if (state.status === 'running') return;
     const thread = threadFromUrl();
     if (!thread) { state.status = 'error'; state.note = 'কোনো chat খোলা নেই (URL-এ /t/… নেই)'; sendStatus(); return; }
@@ -897,14 +840,18 @@
     state.selfId = state.selfId || selfIdFromCookie();
     state.stop = false;
     state.fetchMedia = fetchMedia;
-    state.imageFails = 0; state.viewerFails = 0; state.voiceFails = 0; state.voiceNote = '';
+    state.guard = !!guard;
+    state.resumeBeforeMs = typeof resumeBeforeMs === 'number' ? resumeBeforeMs : null;
+    state.resumed = resumed || 0;
+    const hb = setInterval(() => { if (state.status === 'running') sendStatus(); }, 10000); // heartbeat
+    state.imageFails = 0; state.voiceFails = 0; state.voiceNote = '';
     state.status = 'running';
     state.note = '';
     state.startedAt = Date.now();
     sendStatus();
 
     let sc = findScroller();
-    if (!sc) { state.status = 'error'; state.note = 'message pane পাওয়া যায়নি, chat পুরো load হয়েছে কিনা দেখুন'; sendStatus(); return; }
+    if (!sc) { state.status = 'error'; state.note = 'message pane পাওয়া যায়নি, chat পুরো load হয়েছে কিনা দেখুন'; clearInterval(hb); sendStatus(); return; }
 
     if (fromBottom) { toBottom(sc); await sleep(1500); }
     let c = collect();
@@ -945,6 +892,10 @@
       await sleep(150); // batch পুরো বসতে দাও
       c = collect();
       state.batches++;
+      if (state.resumeBeforeMs && state.oldestMs && state.oldestMs <= state.resumeBeforeMs) {
+        state.resumeBeforeMs = null;
+        state.note = 'reload-এর আগের জায়গায় পৌঁছেছে, এখান থেকে আবার তোলা চলছে';
+      }
       await fillMissing(c.needMedia);
       const gained = state.seen.size - before;
 
@@ -961,13 +912,15 @@
       } else {
         misses = 0;
         const h = heapMB();
-        state.note = document.hidden ? 'tab background-এ আছে: FB ধীর হতে পারে, tab সামনে রাখুন'
+        state.note = state.resumeBeforeMs ? `reload-এর পর আগের জায়গায় ফিরছে… (${isoOf(state.oldestMs) ? new Date(state.oldestMs).toLocaleDateString() : ''})`
+          : document.hidden ? 'tab background-এ আছে: FB ধীর হতে পারে, tab সামনে রাখুন'
           : h && h > 2500 ? `memory বেশি (${h}MB): ধীর হলে Stop → tab reload → আবার Start (data হারাবে না)` : state.voiceNote;
       }
       sendStatus();
       await sleep(200 + Math.random() * 300); // jitter
     }
     if (state.stop && state.status === 'running') { state.status = 'stopped'; state.note = 'ব্যবহারকারী থামিয়েছে'; }
+    clearInterval(hb);
     collect();
     sendStatus();
   }
@@ -991,5 +944,15 @@
   });
 
   // reload-এর আগে যা আছে তুলে রাখো
-  window.addEventListener('beforeunload', () => { if (state.status === 'running') { try { collect(); } catch { /* */ } } });
+  window.addEventListener('beforeunload', (e) => {
+    if (state.status !== 'running') return;
+    try { collect(); } catch { /* */ }
+    post('event', { kind: 'beforeunload', guard: state.guard, at: Date.now(), heapMB: heapMB(), hidden: document.hidden });
+    if (state.guard) { e.preventDefault(); e.returnValue = ''; }
+  });
+  // reload-এর পর কারণ খোঁজার জন্য: tab discard হয়েছিল কিনা, navigation-এর ধরন
+  try {
+    const nav = performance.getEntriesByType('navigation')[0];
+    setTimeout(() => post('event', { kind: 'pageload', navType: nav && nav.type, wasDiscarded: !!document.wasDiscarded, at: Date.now() }), 3000);
+  } catch { /* */ }
 })();
