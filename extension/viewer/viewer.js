@@ -64,7 +64,7 @@ function attHtml(a, m) {
   const label = (t) => `<span class="print-only file">${esc(t)}</span>`;
   switch (a.kind) {
     case 'image': case 'gif': case 'sticker':
-      return media ? `<img class="${a.kind === 'sticker' ? 'sticker' : ''}" src="${media.url}" alt="${esc(a.alt || a.label || a.kind)}" decoding="async">`
+      return media ? `<img class="${a.kind === 'sticker' ? 'sticker' : 'photo'}" src="${media.url}" data-size="${media.size || 0}" alt="${esc(a.alt || a.label || a.kind)}" decoding="async">`
         : `<span class="missing">🖼 ${a.kind} (পাওয়া যায়নি)</span>`;
     case 'audio':
       return media ? `<audio controls preload="none" src="${media.url}"></audio>${label(`🎤 voice ${dur(a.durationMs)} · ${file}`)}<span class="no-print file">🎤 ${dur(a.durationMs)}</span>`
@@ -94,6 +94,14 @@ function render() {
   OUTLINE = [];
   const chunks = [];
   let inChunk = 0;
+  const missingList = [];
+  const avatarHtml = (id, name) => {
+    const u = DATA.urls['avatar_' + id];
+    return u ? `<img class="av" src="${u.url}" alt="">` : `<span class="av ini">${esc((name || '?').trim().charAt(0).toUpperCase())}</span>`;
+  };
+  const sameGroup = (a, b) => a && b && a.type !== 'system' && b.type !== 'system' && a.senderId === b.senderId &&
+    Math.abs((b.timestampMs || 0) - (a.timestampMs || 0)) <= 10 * 60000 &&
+    dayKey(new Date(a.timestampMs || 0)) === dayKey(new Date(b.timestampMs || 0));
 
   // ---- cover
   const people = new Map();
@@ -107,7 +115,7 @@ function render() {
       if (a.kind === 'image' || a.kind === 'gif' || a.kind === 'sticker') images++;
       if (a.kind === 'audio') voices++;
       if (a.kind === 'video') videos++;
-      if (a.mediaKey && !DATA.urls[a.mediaKey]) missing++;
+      if (a.mediaKey && !DATA.urls[a.mediaKey]) { missing++; missingList.push({ seq: messages.indexOf(m) + 1, kind: a.kind, t: m.timestampMs, who: m.isSelf ? 'You' : (m.senderName || nameOf(m.senderId) || '') }); }
     }
   }
   const timed = messages.filter((m) => m.timestampMs);
@@ -158,7 +166,8 @@ function render() {
     }
     const me = m.isSelf || (meta.selfId && m.senderId === meta.selfId);
     const who = me ? 'You' : (m.senderName || nameOf(m.senderId) || 'Unknown');
-    const newGroup = !prev || prev.senderId !== m.senderId || (m.timestampMs - (prev.timestampMs || 0)) > 10 * 60000;
+    const newGroup = !prev || !sameGroup(prev, m);
+    const lastOfGroup = !sameGroup(m, messages[i + 1]);
     const parts = [];
     if (newGroup) parts.push(`<div class="who">${esc(who)}</div>`);
     if (m.reply) {
@@ -185,9 +194,16 @@ function render() {
     if (m.isUnsent && m.unsentTimestampMs) flags.push('unsent ' + fullTime(m.unsentTimestampMs).slice(11, 19));
     const seqHtml = targets.has(seq) ? `<a class="anc" href="#m${seq}">#${seq.toLocaleString()}</a>` : `#${seq.toLocaleString()}`;
     parts.push(`<div class="meta"><span class="seq">${seqHtml}</span><span>${esc(fullTime(m.timestampMs))}</span>${flags.map((f) => `<span class="flag">${esc(f)}</span>`).join('')}</div>`);
-    parts.push(`<div class="fbid">${esc(m.id)}</div>`);
-    out.push(`<div class="msg${me ? ' me' : ''}" id="m${seq}" data-q="${esc(((m.text || '') + ' ' + who).toLowerCase())}">${parts.join('')}</div>`);
+    const av = me ? '' : `<div class="avcol">${lastOfGroup ? avatarHtml(m.senderId, who) : ''}</div>`;
+    out.push(`<div class="msg${me ? ' me' : ''}" id="m${seq}" data-q="${esc(((m.text || '') + ' ' + who).toLowerCase())}">${av}<div class="body">${parts.join('')}</div></div>`);
     prev = m;
+  }
+  if (missingList.length) {
+    out.push(`<section class="appendix"><h2 class="month" id="missing-media"><a class="anc" href="#missing-media">পাওয়া যায়নি এমন media (${missingList.length})</a></h2>
+      <p class="sub">এগুলো capture-এর সময় নামানো যায়নি। Chat-এ ওই জায়গায় আবার run দিলে যোগ হতে পারে।</p>
+      <table><tr><th>#</th><th>সময়</th><th>কে</th><th>ধরন</th></tr>${missingList.map((x) =>
+        `<tr><td><a class="rl" data-t="${x.seq}" href="#m${x.seq}">#${x.seq.toLocaleString()}</a></td><td>${esc(fullTime(x.t))}</td><td>${esc(x.who)}</td><td>${esc(x.kind)}</td></tr>`).join('')}</table></section>`);
+    OUTLINE.push({ level: 1, title: `পাওয়া যায়নি এমন media (${missingList.length})`, id: 'missing-media' });
   }
   chunks.push(out.join(''));
   $('chat').innerHTML = chunks.map((h, k) => `<section class="chunk" data-k="${k}">${h}</section>`).join('');
@@ -196,7 +212,6 @@ function render() {
 
 function applyOpts() {
   document.body.classList.toggle('hide-images', !$('optImages').checked);
-  document.body.classList.toggle('hide-fbid', !$('optRaw').checked);
 }
 
 // ---- খোঁজা
@@ -215,7 +230,6 @@ $('search').addEventListener('keydown', (e) => {
   $('searchInfo').textContent = `${hitAt + 1}/${hits.length}`;
 });
 $('optImages').onchange = applyOpts;
-$('optRaw').onchange = applyOpts;
 
 // ---- PDF: viewer/pdf.js (ভাগে ভাগে print → জোড়া → bookmark, link, page নম্বর, attachment)
 $('makePdf').onclick = () => FBX_makePdf();

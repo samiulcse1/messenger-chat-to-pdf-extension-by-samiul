@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.5.1';
+  const VERSION = '0.6.0';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -646,6 +646,7 @@
     selfId: null,
     seen: new Map(), // id → signature (শুধু বদলানোগুলো পাঠানো হয়)
     names: {}, // senderId → name
+    avatars: new Set(), // যাদের profile ছবি নেওয়া হয়েছে
     batches: 0,
     mediaDone: 0,
     missingMedia: 0,
@@ -667,7 +668,7 @@
   function resetState() {
     state.seen.clear(); state.names = {}; state.oldestMs = state.newestMs = null; state.batches = 0;
     state.mediaDone = 0; state.missingMedia = 0; state.system = 0; state.health = null;
-    mediaSeen.clear(); mediaTries.clear();
+    mediaSeen.clear(); mediaTries.clear(); state.avatars.clear();
     state.imageFails = 0; state.voiceFails = 0; state.voiceNote = ''; state.voicePauseUntil = 0; state.voicePauseUntil = 0;
   }
 
@@ -708,6 +709,25 @@
       rec.reactions.map((r) => r.emoji + r.byId).join('|'), (rec.reactionLabels || []).join('|')].join('\u0001');
   }
 
+  // অন্যজনের profile ছবি (viewer/PDF-এ message-এর পাশে, Messenger-এর মতো) — প্রত্যেক sender-এর একবার।
+  // avatar = row-এর ছোট (16–60px) ছবি, alt = sender-এর নাম (v0.3 run-এ দেখা)।
+  function grabAvatar(row, rec) {
+    let best = null;
+    for (const im of row.querySelectorAll('img')) {
+      const src = im.currentSrc || im.src || '';
+      if (!src || src.startsWith('data:')) continue;
+      const r = im.getBoundingClientRect();
+      const small = r.width >= 16 && r.width <= 60 && Math.abs(r.width - r.height) < 4;
+      const altMatch = rec.senderName && (im.alt || '').trim() === rec.senderName.trim();
+      if (altMatch || (small && /fbcdn|scontent/.test(src))) { best = { src, altMatch }; if (altMatch) break; }
+    }
+    if (!best) return; // এই row-এ avatar দেখানো নেই (group-এর মাঝের message) — পরে আবার চেষ্টা
+    state.avatars.add(rec.senderId);
+    const key = 'avatar_' + rec.senderId;
+    if (/^(blob|data):/.test(best.src)) { mediaQ.push({ key, src: best.src, kind: 'avatar', messageId: null }); pumpMedia(); }
+    else post('mediaUrl', { key, thread: state.thread, messageId: null, kind: 'avatar', src: best.src });
+  }
+
   // DOM-এ এখন যা আছে তার সব message তুলে নেয়, নতুন/বদলানোগুলো background-এ পাঠায়।
   // ফেরত দেয়: media বাকি থাকা row-গুলো (fetchMissing-এর জন্য)
   function collect() {
@@ -732,6 +752,7 @@
       found++;
       prev = rec;
       if (rec.isSelf && rec.senderId && !state.selfId) state.selfId = rec.senderId;
+      if (!rec.isSelf && rec.senderId && !state.avatars.has(rec.senderId)) grabAvatar(row, rec);
       if (rec.senderId && rec.senderName && !state.names[rec.senderId]) {
         state.names[rec.senderId] = rec.senderName;
         names[rec.senderId] = rec.senderName;
@@ -939,7 +960,8 @@
           : h && h > 2500 ? `memory বেশি (${h}MB): ধীর হলে Stop → tab reload → আবার Start (data হারাবে না)` : state.voiceNote;
       }
       sendStatus();
-      await sleep(200 + Math.random() * 300); // jitter
+      // jitter; reload-এর পর আগে তোলা অংশ পার হওয়ার সময় ছোট বিরতি (দ্রুত ফেরা)
+      await sleep(state.resumeBeforeMs ? 60 + Math.random() * 60 : 200 + Math.random() * 300);
     }
     if (state.stop && state.status === 'running') { state.status = 'stopped'; state.note = 'ব্যবহারকারী থামিয়েছে'; }
     clearInterval(hb);

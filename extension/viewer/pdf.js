@@ -33,6 +33,26 @@
     }
   }
 
+  // "PDF ছোট": বড় ছবি (>1600px বা >400KB) → 1600px JPEG (q 0.82) শুধু print-এর সময়; পরে আসল ছবি ফেরত (README §5E)
+  async function shrinkImages(root) {
+    const done = [];
+    for (const im of root.querySelectorAll('img.photo')) {
+      const big = im.naturalWidth > 1600 || Number(im.dataset.size || 0) > 400000;
+      if (!big || !im.naturalWidth) continue;
+      const scale = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * scale); c.height = Math.round(im.naturalHeight * scale);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
+      if (!blob || blob.size >= Number(im.dataset.size || Infinity)) continue;
+      const url = URL.createObjectURL(blob);
+      done.push([im, im.src, url]);
+      im.src = url;
+      try { await im.decode(); } catch { /* */ }
+    }
+    return () => { for (const [im, orig, url] of done) { im.src = orig; URL.revokeObjectURL(url); } };
+  }
+
   async function printChunk(target) {
     const res = await chrome.debugger.sendCommand(target, 'Page.printToPDF', {
       printBackground: true, preferCSSPageSize: true, transferMode: 'ReturnAsStream', displayHeaderFooter: false,
@@ -242,8 +262,10 @@
           if (el && !sections[k].contains(el)) { swapped.push([a, a.getAttribute('href')]); a.setAttribute('href', 'https://fbx.invalid/m' + a.dataset.t); }
         }
         await decodeImages(sections[k]);
+        const restore = document.getElementById('optCompress').checked ? await shrinkImages(sections[k]) : () => {};
         await frame();
         const bytes = await printChunk(target);
+        restore();
         for (const [a, h] of swapped) a.setAttribute('href', h);
         progress(`PDF: ভাগ ${k + 1}/${sections.length} জোড়া হচ্ছে (${MB(bytes.length)})…`);
         const src = await PDFDocument.load(bytes);

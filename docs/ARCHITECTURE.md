@@ -1,6 +1,6 @@
 # Architecture
 
-> Design document for Messenger Chat → PDF. Status: Phase 1.5–3 (alpha, v0.4: capture, reload guard, PDF). Decisions marked **(verified)** were confirmed on the live site; the rest are planned.
+> Design document for Messenger Chat → PDF. Status: alpha (v0.6): capture, media, reload guard and PDF are built; see §9. Decisions marked **(verified)** were confirmed on the live site; the rest are planned.
 
 ## 1. Requirements
 
@@ -87,3 +87,13 @@ Missing end-to-end-encrypted history (restore the secure storage first) · timer
 - Full-resolution images may not always be available.
 - Embedded audio and video open in Adobe Reader or Foxit, not in Chrome's PDF viewer.
 - Messenger UI changes will require maintenance.
+
+## 9. As built (v0.6)
+
+**Capture (verified on live chats).** A MAIN-world script walks the React tree from the root container (`__reactContainer$`) to map DOM rows to fibers, then reads `props.message` (int64 values arrive as `[high, low]` pairs). Attachments and reactions come from component props (`attachments[]` with `attachmentType` 1 sticker, 2 photo/video, 4 video, 5 voice, 7 share; `reactions[]` with `actorId`, `reaction`, timestamp). The sender name comes from the row's `aria-label`. In end-to-end encrypted chats the message text can still be the encrypted placeholder when first read, so the displayed text (`aria-label` / row text) is used instead; reply quotes are filled from the replied-to message.
+
+**Media.** E2EE photos are inline `data:` URLs that are already full size and are decoded locally (the page's CSP blocks `fetch(data:)`). E2EE voice notes are captured by a muted play that triggers the decrypted blob (`URL.createObjectURL` is hooked at `document_start`). In other chats the original file URL from React props is fetched by the service worker. Sender profile pictures are saved once per sender for the viewer.
+
+**Reload guard.** While a run is active: the tab is marked non-discardable, the display is kept awake, and (optionally) the extension attaches `chrome.debugger` to cancel Facebook's `beforeunload` reload. If a reload still happens, the run resumes on its own: it re-scrolls quickly past messages already stored (the oldest stored timestamp comes from an IndexedDB index) without refetching media. A heartbeat watchdog reloads a stalled tab (at most three times). Every event goes to a run log that is included in `chat.json`.
+
+**PDF.** The viewer renders a Messenger-style page (cover, month/day headings, sequence numbers, exact times, reply links, reactions, avatars, media, and a list of missing media). It is split into sections of about 1,200 messages at day boundaries; each section is printed separately with `Page.printToPDF` and merged with pdf-lib. After merging, named destinations are rewritten to explicit page targets so reply links work across sections; month/day bookmarks and page numbers are added; voice notes, videos and `chat.json` are embedded as file attachments. Large photos can be downscaled to 1600 px JPEG for the PDF only.

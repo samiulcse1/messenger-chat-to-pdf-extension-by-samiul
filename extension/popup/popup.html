@@ -6,42 +6,52 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <h1>Messenger Chat Exporter</h1>
+  <header>
+    <h1>Messenger Chat Exporter</h1>
+    <span id="status" class="pill">…</span>
+  </header>
   <div id="warn" class="warn" hidden></div>
 
-  <section class="stats">
-    <div><span class="k">অবস্থা</span><span id="status">…</span></div>
-    <div><span class="k">জমা message</span><span id="stored">0</span></div>
-    <div><span class="k">batch</span><span id="batches">0</span></div>
-    <div><span class="k">সবচেয়ে পুরোনো</span><span id="oldest">–</span></div>
-    <div><span class="k">সবচেয়ে নতুন</span><span id="newest">–</span></div>
-    <div><span class="k">সময় লেগেছে</span><span id="elapsed">–</span></div>
-    <div><span class="k">media (save / ব্যর্থ)</span><span id="media">–</span></div>
-    <div><span class="k">media পাওয়া যায়নি</span><span id="missing">0</span></div>
-    <div><span class="k">memory (FB tab)</span><span id="heap">–</span></div>
-    <div><span class="k">reload-এর পর resume</span><span id="resumed">0</span></div>
-  </section>
+  <div class="cols">
+    <section class="stats">
+      <div><span class="k">জমা message</span><span id="stored">0</span></div>
+      <div><span class="k">batch</span><span id="batches">0</span></div>
+      <div><span class="k">সবচেয়ে পুরোনো</span><span id="oldest">–</span></div>
+      <div><span class="k">সবচেয়ে নতুন</span><span id="newest">–</span></div>
+      <div><span class="k">সময় লেগেছে</span><span id="elapsed">–</span></div>
+      <div><span class="k">media (save / ব্যর্থ)</span><span id="media">–</span></div>
+      <div><span class="k">media পাওয়া যায়নি</span><span id="missing">0</span></div>
+      <div><span class="k">memory (FB tab)</span><span id="heap">–</span></div>
+      <div><span class="k">reload-এর পর resume</span><span id="resumed">0</span></div>
+    </section>
+
+    <section class="side">
+      <!-- শুধু ছোট বাক্সে click করলে বদলাবে (লেখায় click করলে নয়) -->
+      <div class="opt"><input type="checkbox" id="fromBottom" checked><span>শুরুতে একদম নিচে (সবচেয়ে নতুন message-এ) যাও</span></div>
+      <div class="opt"><input type="checkbox" id="fetchMedia" checked><span>ছবি/voice নিশ্চিতভাবে নামাও <em>(একটু ধীর; voice-এর জন্য শব্দ ছাড়া play চাপে)</em></span></div>
+      <div class="opt"><input type="checkbox" id="guard" checked><span>Reload guard: FB reload করতে চাইলে আটকাও <em>(উপরে হলুদ "debugging" bar দেখাবে, Cancel চাপবেন না)</em></span></div>
+
+      <div class="btns">
+        <button id="start" class="primary">Start</button>
+        <button id="stop">Stop</button>
+      </div>
+      <div class="btns">
+        <button id="export">Export chat.json</button>
+        <button id="exportMedia">Export media</button>
+      </div>
+      <div class="btns">
+        <button id="openViewer" class="primary">Chat দেখুন / PDF বানান</button>
+        <button id="clear" class="danger">Data মুছুন</button>
+      </div>
+    </section>
+  </div>
+
   <p id="note" class="note"></p>
-
-  <label class="opt"><input type="checkbox" id="fromBottom" checked> শুরুতে একদম নিচে (সবচেয়ে নতুন message-এ) যাও</label>
-  <label class="opt"><input type="checkbox" id="fetchMedia" checked> ছবি/voice নিশ্চিতভাবে নামাও (একটু ধীর; voice-এর জন্য play চাপে, শব্দ ছাড়া)</label>
-  <label class="opt"><input type="checkbox" id="guard" checked> Reload guard: FB reload করতে চাইলে আটকাও (উপরে হলুদ "debugging" bar দেখাবে, Cancel চাপবেন না)</label>
-
-  <div class="btns">
-    <button id="start" class="primary">Start</button>
-    <button id="stop">Stop</button>
-  </div>
-  <div class="btns">
-    <button id="export">Export chat.json</button>
-    <button id="exportMedia">Export media</button>
-  </div>
-  <div class="btns">
-    <button id="openViewer" class="primary">Chat দেখুন / PDF বানান</button>
-  </div>
-  <div class="btns">
-    <button id="clear" class="danger">এই chat-এর data মুছুন</button>
-  </div>
-  <p class="hint">চলার সময় FB tab সামনে রাখুন, scroll বা click করবেন না। Popup বন্ধ করলেও কাজ চলবে। আবার Start দিলে আগের data-র সঙ্গে মিলিয়ে নেবে (messageId দিয়ে)। FB reload হলে extension নিজেই আবার শুরু করবে, আগে তোলা অংশ দ্রুত পার হয়ে। শুধু Stop করে থাকলে: "নিচে যাও" টিক তুলে Start।</p>
+  <details id="logBox">
+    <summary>Run log (শেষ ৮টা ঘটনা)</summary>
+    <ol id="log"></ol>
+  </details>
+  <p class="hint">চলার সময় FB tab দেখা যায় এমনভাবে রাখুন (minimize নয়), নিজে scroll বা click করবেন না। Popup বন্ধ করলেও কাজ চলবে। FB reload হলে extension নিজেই আবার শুরু করবে। শুধু Stop করে থাকলে: "নিচে যাও" টিক তুলে Start।</p>
   <script src="../db.js"></script>
   <script src="../lib/export.js"></script>
   <script src="popup.js"></script>

@@ -64,6 +64,11 @@ async function render() {
   if (!busyNote) $('note').textContent = (s && s.thread === thread && s.note) || '';
   $('missing').textContent = s && s.thread === thread ? (s.missingMedia || 0) : 0;
   $('heap').textContent = s && s.heapMB ? s.heapMB + ' MB' : '–';
+  if (thread && $('logBox').open) {
+    const LOG_BN = { start: 'শুরু', end: 'শেষ', reload: 'FB reload', 'reload-blocked': 'reload আটকানো হলো', 'reload-allowed': 'reload হতে দেওয়া হলো', resume: 'আবার শুরু', stall: 'সাড়া নেই', 'stall-reload': 'আটকে যাওয়ায় reload', beforeunload: 'page ছাড়ার চেষ্টা', pageload: 'page load', 'debugger-detached': 'guard বন্ধ (debugger)', 'guard-failed': 'guard চালু হয়নি', 'resume-failed': 'আবার শুরু হয়নি', 'navigation-requested': 'navigation' };
+    const logs = (await FBX_DB.getLogs(thread)).slice(-8).reverse();
+    $('log').innerHTML = logs.map((l) => `<li>${new Date(l.at).toLocaleTimeString()} · ${LOG_BN[l.kind] || l.kind}${l.kind === 'end' && l.detail ? ' (' + String(l.detail).slice(0, 60).replace(/</g, '&lt;') + ')' : ''}</li>`).join('') || '<li>এখনো কিছু নেই</li>';
+  }
   $('resumed').textContent = s && s.thread === thread ? (s.resumed || 0) + (s.resuming ? ' (ফিরছে…)' : '') : 0;
   $('start').disabled = !thread || running;
   $('stop').disabled = !running;
