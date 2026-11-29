@@ -37,17 +37,36 @@ html, body { margin: 0; background: var(--bg); color: #14152a; font: 14px/1.5 va
 main { max-width: 880px; margin: 0 auto; padding: 8px 22px 70px; }
 .loading { color: var(--muted); text-align: center; margin-top: 40px; }
 
-/* ---------- cover */
-.cover { margin: 26px 0 22px; padding: 34px 34px 28px; border-radius: 22px; background: var(--grad); color: #fff; position: relative; overflow: hidden;
-  box-shadow: 0 18px 50px rgba(155, 77, 255, .28); }
-.cover::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: rgba(255,255,255,.12); }
-.cover h1 { font-size: 30px; margin: 0 0 4px; letter-spacing: .2px; }
-.cover .sub { opacity: .92; margin-bottom: 20px; }
-.cover table { border-collapse: separate; border-spacing: 0 6px; position: relative; z-index: 1; }
-.cover td { padding: 6px 16px; vertical-align: top; background: rgba(255,255,255,.14); }
-.cover td:first-child { border-radius: 10px 0 0 10px; opacity: .9; white-space: nowrap; }
-.cover td:last-child { border-radius: 0 10px 10px 0; font-weight: 600; }
-.cover .people span { display: inline-block; margin-right: 14px; }
+/* ---------- cover (premium) */
+.cover { margin: 26px 0 26px; padding: 0; border-radius: 26px; overflow: hidden; background: #fff;
+  box-shadow: 0 24px 60px rgba(91, 92, 255, .18), 0 2px 6px rgba(20,20,60,.06); }
+.cv-top { position: relative; padding: 40px 40px 34px; background: var(--grad); color: #fff; overflow: hidden; }
+.cv-top::before, .cv-top::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255,255,255,.12); }
+.cv-top::before { width: 260px; height: 260px; right: -70px; top: -90px; }
+.cv-top::after { width: 140px; height: 140px; right: 120px; bottom: -70px; background: rgba(255,255,255,.08); }
+.cv-avs { display: flex; margin-bottom: 18px; position: relative; z-index: 1; }
+.cv-av { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,.9); margin-right: -12px; background: rgba(255,255,255,.25);
+  display: grid; place-items: center; font-weight: 800; font-size: 20px; color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.18); }
+.cv-av.me { background: #ffffff; color: #9b4dff; }
+.cv-kicker { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .9; position: relative; z-index: 1; }
+.cover h1 { font-size: 34px; line-height: 1.15; margin: 6px 0 12px; letter-spacing: -.2px; position: relative; z-index: 1; }
+.cv-people { display: flex; flex-wrap: wrap; gap: 8px; position: relative; z-index: 1; }
+.cv-people span { background: rgba(255,255,255,.18); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+.cv-people i { font-style: normal; opacity: .8; font-weight: 500; margin-left: 4px; }
+.cv-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 22px 28px 6px; }
+.cv-tile { border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.cv-tile b { font-size: 26px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cv-tile span { font-size: 12.5px; font-weight: 600; opacity: .8; }
+.cv-tile.t1 { background: #f1edff; color: #5b3df5; } .cv-tile.t2 { background: #fff0f6; color: #db2777; }
+.cv-tile.t3 { background: #ecfdf8; color: #0f9a83; } .cv-tile.t4 { background: #fff6ec; color: #ea6a0c; }
+.cv-period { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 18px 32px 8px; }
+.cv-period span { display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.cv-period b { font-size: 16px; }
+.cv-period > div:last-child { text-align: right; }
+.cv-line { height: 2px; background: var(--grad); border-radius: 2px; position: relative; }
+.cv-line i { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #fff; padding: 2px 12px; border-radius: 999px; font-style: normal; font-size: 12px; font-weight: 600; color: #9b4dff; box-shadow: 0 0 0 1px #e9dcff; white-space: nowrap; }
+.cv-note { margin: 8px 32px 0; font-size: 12.5px; color: #be123c; background: #fff1f2; border-radius: 10px; padding: 6px 12px; display: inline-block; }
+.cv-foot { padding: 14px 32px 22px; font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 16px; }
 
 /* ---------- তারিখ (PDF outline: h2 = মাস, h3 = দিন) */
 h2.month { font-size: 19px; margin: 34px 0 6px; padding: 0 0 6px; border-bottom: 2px solid transparent;

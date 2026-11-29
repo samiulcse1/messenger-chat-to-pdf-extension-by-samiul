@@ -3,6 +3,8 @@ let tab = null;
 let thread = null;
 let warnKey = null; // শেষ সতর্কবার্তা (ভাষা বদলালে আবার দেখানোর জন্য)
 let warnVars = null;
+let busy = null; // 'start' | 'stop' — status বদলানো পর্যন্ত বোতামে spinner
+let resumeTouched = false; // user নিজে switch বদলালে আর auto নয
 
 function threadFromUrl(u) {
   try {
@@ -67,8 +69,13 @@ async function render() {
     const logs = (await FBX_DB.getLogs(thread)).slice(-8).reverse();
     $('log').innerHTML = logs.map((l) => `<li>${new Date(l.at).toLocaleTimeString()} · ${t('lg_' + l.kind) === 'lg_' + l.kind ? l.kind : t('lg_' + l.kind)}${l.kind === 'end' && l.detail ? ' (' + FBX_note(String(l.detail)).slice(0, 70).replace(/</g, '&lt;') + ')' : ''}</li>`).join('') || `<li>${t('log_empty')}</li>`;
   }
-  $('start').disabled = !thread || running;
-  $('stop').disabled = !running;
+  // spinner: start → running হলে, stop → running শেষ হলে সরে যায়
+  if (busy === 'start' && (running || (mine && ['error', 'done', 'stalled'].includes(st)))) setBusy(null);
+  if (busy === 'stop' && !running) setBusy(null);
+  $('start').disabled = !thread || running || !!busy;
+  $('stop').disabled = !running || !!busy;
+  // auto: আগের run থামানো/অসম্পূর্ণ আর data আছে → যেখানে থেমেছিল সেখান থেকে; নতুন → সবচেয়ে নতুন থেকে
+  if (!resumeTouched && !running && !busy) $('resume').checked = !!(mine && stored > 0 && ['stopped', 'stalled', 'error'].includes(st));
   $('openViewer').disabled = !thread || stored === 0;
   $('clear').disabled = !thread || running || stored === 0;
   $('reload').disabled = !tab || !/^https:\/\/www\.(facebook|messenger)\.com\//.test(tab.url || '');
@@ -77,6 +84,17 @@ async function render() {
     const pend = mine && s.mediaPending ? ` · ${t('left')} ${s.mediaPending}` : '';
     $('media').textContent = `${ms.saved} / ${ms.failed} (${(ms.bytes / 1048576).toFixed(1)} MB)${pend}`;
   }
+}
+
+function setBusy(kind) {
+  busy = kind;
+  for (const [id, key] of [['start', 'b_starting'], ['stop', 'b_stopping']]) {
+    const b = $(id);
+    const on = kind === id;
+    b.classList.toggle('busy', on);
+    if (on) b.dataset.busy = t(key);
+  }
+  if (kind) setTimeout(() => { if (busy === kind) setBusy(null); }, 15000); // নিরাপত্তা: আটকে থাকবে না
 }
 
 // ------------------------------------------------------------ init
@@ -104,14 +122,17 @@ async function render() {
     };
   }
   // Start/Stop background-এর মাধ্যমে (reload হলে resume, guard, log সব সেখানে)
+  $('resume').onchange = () => { resumeTouched = true; };
   $('start').onclick = async () => {
-    if (!(await send('status'))) return; // engine আছে কিনা (না থাকলে inject)
-    const args = { fromBottom: $('fromBottom').checked, fetchMedia: $('fetchMedia').checked, guard: $('guard').checked };
+    setBusy('start');
+    if (!(await send('status'))) { setBusy(null); return; } // engine আছে কিনা (না থাকলে inject)
+    const args = { fromBottom: !$('resume').checked, fetchMedia: $('fetchMedia').checked, guard: $('guard').checked };
     const r = await chrome.runtime.sendMessage({ from: 'popup', type: 'start', tabId: tab.id, thread, args });
-    if (!r || !r.ok) warn('w_startFail');
+    if (!r || !r.ok) { warn('w_startFail'); setBusy(null); }
+    resumeTouched = false;
     setTimeout(render, 300);
   };
-  $('stop').onclick = () => chrome.runtime.sendMessage({ from: 'popup', type: 'stop', tabId: tab.id });
+  $('stop').onclick = () => { setBusy('stop'); chrome.runtime.sendMessage({ from: 'popup', type: 'stop', tabId: tab.id }); };
   // F5-এর বদলে: এক click-এ chat page reload (তারপর popup বন্ধ, কারণ page নতুন করে load হয়)
   $('reload').onclick = async () => { await chrome.tabs.reload(tab.id); window.close(); };
   $('openViewer').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('viewer/viewer.html') + '?thread=' + encodeURIComponent(thread) });

@@ -26,6 +26,7 @@
 
   <div class="cols">
     <section class="stats">
+      <div class="sec wide2" data-i18n="sec_progress"></div>
       <div class="big">
         <span class="k" data-i18n="s_stored"></span>
         <span id="stored" class="num">0</span>
@@ -40,10 +41,11 @@
     </section>
 
     <section class="side">
+      <div class="sec" data-i18n="sec_options"></div>
       <!-- শুধু switch-এ click করলে বদলায় (লেখায় click করলে নয়) -->
-      <div class="opt"><input type="checkbox" class="sw" id="fromBottom" checked><span data-i18n="o_fromBottom"></span></div>
-      <div class="opt"><input type="checkbox" class="sw" id="fetchMedia" checked><span><span data-i18n="o_fetchMedia"></span><em data-i18n="o_fetchMedia_sub"></em></span></div>
-      <div class="opt"><input type="checkbox" class="sw" id="guard" checked><span><span data-i18n="o_guard"></span><em data-i18n="o_guard_sub"></em></span></div>
+      <div class="opt"><input type="checkbox" class="sw" id="resume"><span><b data-i18n="o_resume"></b><em data-i18n="o_resume_sub"></em></span></div>
+      <div class="opt"><input type="checkbox" class="sw" id="fetchMedia" checked><span><b data-i18n="o_fetchMedia"></b><em data-i18n="o_fetchMedia_sub"></em></span></div>
+      <div class="opt"><input type="checkbox" class="sw" id="guard" checked><span><b data-i18n="o_guard"></b><em data-i18n="o_guard_sub"></em></span></div>
 
       <div class="btns">
         <button id="start" class="btn go" data-i18n="b_start">Start</button>

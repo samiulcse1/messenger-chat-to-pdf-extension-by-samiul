@@ -125,16 +125,32 @@ function render() {
   document.title = 'Chat — ' + title;
   $('tbTitle').textContent = title;
   let out = [];
+  // ---- cover (premium): অংশগ্রহণকারীর ছবি, বড় সংখ্যা, সময়কাল
+  const others = [...people.entries()].filter(([, p]) => p.name !== 'You');
+  const avatars = others.slice(0, 4).map(([id, p]) => {
+    const u = DATA.urls['avatar_' + id];
+    return u ? `<img class="cv-av" src="${u.url}" alt="">` : `<span class="cv-av ini">${esc((p.name || '?').trim().charAt(0).toUpperCase())}</span>`;
+  }).join('') + `<span class="cv-av me">Y</span>`;
+  const days = first && last ? Math.max(1, Math.round((new Date(dayKey(new Date(last.timestampMs))) - new Date(dayKey(new Date(first.timestampMs)))) / 86400000) + 1) : 0;
+  const dOnly = (ms) => (ms ? new Date(ms).toLocaleDateString(FBX_LANG === 'en' ? 'en-GB' : 'bn-BD', { day: 'numeric', month: 'long', year: 'numeric' }) : '–');
+  const tile = (n, label, cls) => `<div class="cv-tile ${cls}"><b>${Number(n).toLocaleString()}</b><span>${esc(label)}</span></div>`;
   out.push(`<section class="cover">
-    <h1>${esc(title)}</h1>
-    <div class="sub">${esc(t('c_sub'))}</div>
-    <table>
-      <tr><td>${esc(t('c_people'))}</td><td class="people">${[...people.values()].map((p) => `<span>${esc(p.name)} (${p.n.toLocaleString()})</span>`).join('')}</td></tr>
-      <tr><td>${esc(t('c_period'))}</td><td>${esc(fullTime(first && first.timestampMs))}<br>→ ${esc(fullTime(last && last.timestampMs))}</td></tr>
-      <tr><td>${esc(t('c_total'))}</td><td>${messages.length.toLocaleString()}</td></tr>
-      <tr><td>${esc(t('c_media'))}</td><td>${images} / ${voices} / ${videos}${missing ? ` · ${esc(t('c_missing'))}: ${missing}` : ''}</td></tr>
-      <tr><td>${esc(t('c_export'))}</td><td>${esc(fullTime(Date.now()))} · Messenger Chat Exporter ${esc(chrome.runtime.getManifest().version)}</td></tr>
-    </table>
+    <div class="cv-top">
+      <div class="cv-avs">${avatars}</div>
+      <div class="cv-kicker">${esc(t('c_sub'))}</div>
+      <h1>${esc(title)}</h1>
+      <div class="cv-people">${[...people.values()].map((p) => `<span>${esc(p.name)} <i>${p.n.toLocaleString()}</i></span>`).join('')}</div>
+    </div>
+    <div class="cv-tiles">
+      ${tile(messages.length, t('c_messages'), 't1')}${tile(images, t('c_photos'), 't2')}${tile(voices, t('c_voice'), 't3')}${tile(videos, t('c_video'), 't4')}
+    </div>
+    <div class="cv-period">
+      <div><span>${esc(t('c_from'))}</span><b>${esc(dOnly(first && first.timestampMs))}</b></div>
+      <div class="cv-line"><i>${esc(t('c_days', { n: days.toLocaleString() }))}</i></div>
+      <div><span>${esc(t('c_to'))}</span><b>${esc(dOnly(last && last.timestampMs))}</b></div>
+    </div>
+    ${missing ? `<div class="cv-note">${esc(t('c_missing'))}: ${missing} · <a class="anc" href="#missing-media">↓</a></div>` : ''}
+    <div class="cv-foot">${esc(t('c_made', { time: fullTime(Date.now()), v: chrome.runtime.getManifest().version }))}</div>
   </section>`);
 
   // ---- messages
