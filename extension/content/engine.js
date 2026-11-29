@@ -925,7 +925,8 @@
       // stall fix: top-এ থাকলে scroll event হয় না → আগে নামাও (miss হলে আরও বেশি)
       if (atTop(sc) || misses > 0) {
         nudgeDown(sc, 200 + misses * 400);
-        await new Promise((r) => requestAnimationFrame(r));
+        // tab hidden/minimize থাকলে requestAnimationFrame চলে না → সর্বোচ্চ 100ms অপেক্ষা
+        await new Promise((r) => { requestAnimationFrame(() => r()); setTimeout(r, 100); });
         await sleep(60);
       }
       toTop(sc);
