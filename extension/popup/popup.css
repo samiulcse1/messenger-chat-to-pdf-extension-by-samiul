@@ -1,8 +1,8 @@
 :root {
-  --grad: linear-gradient(120deg, #5b5cff 0%, #9b4dff 38%, #ff4f8b 72%, #ffa94d 100%);
+  --grad: linear-gradient(135deg, #0b1226 0%, #18213f 55%, #232c52 100%);
   --ink: #18192b; --muted: #6b6f86; --line: #ececf4; --bg: #f7f7fc;
-  --go: linear-gradient(135deg, #12c2a0, #0ea5e9);
-  --pdf: linear-gradient(135deg, #7c3aed, #ec4899);
+  --go: linear-gradient(135deg, #1d2a57, #2e3d7a);
+  --pdf: linear-gradient(135deg, #c9a45c, #e3c789);
   --font: "Segoe UI Variable", "Segoe UI", system-ui, "Noto Sans Bengali", "Nirmala UI", sans-serif;
 }
 * { box-sizing: border-box; }
@@ -17,8 +17,8 @@ h1 { font-size: 16px; margin: 0; letter-spacing: .2px; }
 .hero-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .lang { display: flex; background: rgba(255,255,255,.18); border-radius: 999px; padding: 2px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
 .lang button { border: 0; background: transparent; color: #fff; font: inherit; font-size: 12px; padding: 2px 10px; border-radius: 999px; cursor: pointer; }
-.lang button.on { background: #fff; color: #6d3bff; font-weight: 600; }
-.pill { background: rgba(255,255,255,.95); color: #6d3bff; border-radius: 999px; padding: 2px 12px; font-weight: 700; font-size: 12px; }
+.lang button.on { background: #e3c789; color: #1a1406; font-weight: 600; }
+.pill { background: rgba(227,199,137,.95); color: #1a1406; border-radius: 999px; padding: 2px 12px; font-weight: 700; font-size: 12px; }
 .pill.running { color: #0e9f8a; } .pill.done { color: #15803d; } .pill.error, .pill.stalled { color: #dc2626; }
 
 .warn { margin: 10px 16px 0; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; border-radius: 10px; padding: 8px 10px; font-size: 12.5px; }
@@ -28,22 +28,22 @@ h1 { font-size: 16px; margin: 0; letter-spacing: .2px; }
 
 /* stats */
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.big { grid-column: 1 / -1; background: #fff; border-radius: 14px; padding: 10px 12px; box-shadow: 0 1px 2px rgba(20,20,60,.06), 0 6px 18px rgba(91,92,255,.08); display: flex; flex-direction: column; }
-.big .num { font-size: 30px; font-weight: 800; line-height: 1.1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; font-variant-numeric: tabular-nums; }
+.big { grid-column: 1 / -1; background: #fff; border-radius: 14px; padding: 10px 12px; box-shadow: 0 1px 2px rgba(20,20,60,.06), 0 6px 18px rgba(15,23,50,.08); display: flex; flex-direction: column; }
+.big .num { font-size: 30px; font-weight: 800; line-height: 1.1; background: linear-gradient(135deg, #1d2a57, #b8924a); -webkit-background-clip: text; background-clip: text; color: transparent; font-variant-numeric: tabular-nums; }
 .big .range { font-size: 11.5px; color: var(--muted); }
 .card { background: #fff; border-radius: 12px; padding: 7px 10px; box-shadow: 0 1px 2px rgba(20,20,60,.06); border-left: 4px solid; display: flex; flex-direction: column; min-width: 0; }
 .card.wide { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; }
 .card .v { font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .k { color: var(--muted); font-size: 11.5px; }
-.c1 { border-color: #5b5cff; } .c2 { border-color: #0ea5e9; } .c3 { border-color: #12c2a0; }
-.c4 { border-color: #f97316; } .c5 { border-color: #ec4899; } .c6 { border-color: #a855f7; }
+.c1 { border-color: #1d2a57; } .c2 { border-color: #4a5a8f; } .c3 { border-color: #2f8f7a; }
+.c4 { border-color: #c2410c; } .c5 { border-color: #c9a45c; } .c6 { border-color: #8a93ad; }
 
 /* options: switch শুধু নিজেতে click */
-.side { background: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 1px 2px rgba(20,20,60,.06), 0 6px 18px rgba(236,72,153,.07); }
+.side { background: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 1px 2px rgba(20,20,60,.06), 0 6px 18px rgba(15,23,50,.07); }
 .opt { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 9px; }
 .opt b { display: block; font-weight: 600; font-size: 13px; }
 .opt em { display: block; color: var(--muted); font-style: normal; font-size: 11.5px; line-height: 1.4; margin-top: 1px; }
-.sec { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9b4dff; margin: 0 0 8px; }
+.sec { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b8924a; margin: 0 0 8px; }
 .stats .sec { grid-column: 1 / -1; margin: 0 0 -2px 2px; }
 /* কাজ চলার সময় বোতাম: spinner */
 .btn.busy { position: relative; color: transparent !important; pointer-events: none; }
@@ -55,9 +55,9 @@ h1 { font-size: 16px; margin: 0; letter-spacing: .2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .sw { appearance: none; -webkit-appearance: none; flex: none; width: 34px; height: 19px; margin: 1px 0 0; border-radius: 999px; background: #d6d8e5; position: relative; cursor: pointer; transition: background .2s; }
 .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
-.sw:checked { background: var(--grad); }
+.sw:checked { background: linear-gradient(135deg, #b8924a, #e3c789); }
 .sw:checked::after { transform: translateX(15px); }
-.sw:focus-visible { outline: 2px solid #9b4dff; outline-offset: 2px; }
+.sw:focus-visible { outline: 2px solid #b8924a; outline-offset: 2px; }
 
 /* buttons */
 .btns { display: flex; gap: 8px; margin-top: 8px; }
@@ -66,10 +66,10 @@ h1 { font-size: 16px; margin: 0; letter-spacing: .2px; }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn.full { width: 100%; margin-top: 8px; }
-.go { background: var(--go); color: #fff; box-shadow: 0 4px 14px rgba(14,165,233,.3); }
+.go { background: var(--go); color: #fff; box-shadow: 0 4px 14px rgba(15,23,50,.3); }
 .stop { background: #fff1f2; color: #e11d48; box-shadow: inset 0 0 0 1px #fecdd3; }
-.pdf { background: var(--pdf); color: #fff; box-shadow: 0 4px 14px rgba(168,85,247,.32); }
-.ghost { background: #f1f0ff; color: #5b5cff; box-shadow: inset 0 0 0 1px #dcdaff; }
+.pdf { background: var(--pdf); color: #1a1406; box-shadow: 0 4px 14px rgba(15,23,50,.32); }
+.ghost { background: #f3f4f8; color: #1d2a57; box-shadow: inset 0 0 0 1px #dfe2ec; }
 .danger { background: transparent; color: #dc2626; box-shadow: inset 0 0 0 1px #fecaca; font-weight: 500; }
 
 .note { min-height: 1.4em; color: #4b4f68; margin: 10px 16px 2px; font-size: 12.5px; }
