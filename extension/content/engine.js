@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.3.2';
+  const VERSION = '0.3.3';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -179,7 +179,7 @@
     return out;
   }
 
-  const FB_KIND = { 2: 'media', 5: 'audio', 7: 'xma' };
+  const FB_KIND = { 1: 'sticker', 2: 'media', 5: 'audio', 7: 'xma' };
   // attachment object-এর সব primitive field (decode করা); বড় string ছাঁটা
   function plain(o) {
     const out = {};
@@ -206,9 +206,13 @@
       width: i64(a.previewWidthLarge) || i64(a.previewWidth) || null,
       height: i64(a.previewHeightLarge) || i64(a.previewHeight) || null,
       isHd: !!a.isHd,
-      title: p.titleText || p.title || p.xmaTitle || null,
+      title: p.titleText || p.title || p.xmaTitle || p.headerTitle || null,
       subtitle: p.subtitleText || p.subtitle || null,
+      description: p.descriptionText || null,
+      label: p.accessibilitySummaryText || null,
       url: p.actionUrl || p.playableUrl || p.previewUrl || p.url || null,
+      // non-E2EE chat-এ FB সরাসরি file-এর link দেয় (playable = মূল, preview = ছোট)
+      fileUrl: /^https:/.test(p.playableUrl || '') ? p.playableUrl : /^https:/.test(p.previewUrl || '') ? p.previewUrl : null,
       filename: p.filename || p.fileName || null,
       mime: p.mimeType || p.mimetype || null,
       src: null,
@@ -314,6 +318,11 @@
           a.kind = (a.durationMs || 0) > 0 ? 'video' : 'image'; // এখনো load হয়নি
         } else a.kind = 'audio';
       }
+      if (a.fileUrl && a.kind !== 'xma' && (!a.src || !/^(blob|data):/.test(a.src))) {
+        if (a.src && a.src !== a.fileUrl) a.previewSrc = a.src;
+        a.src = a.fileUrl;
+      }
+      delete a.fileUrl;
       atts.push(a);
     }
     for (const x of fd.xma) {
@@ -352,7 +361,7 @@
     if (k.includes('gif')) return 'gif';
     if (k.includes('image')) return 'image';
     if (k.includes('xma')) return 'share';
-    if (k.some((x) => x === 'link') || rec.textHasLinks) return 'link';
+    if (k.some((x) => x === 'link')) return 'link';
     if (rec.attachments.length) return 'file';
     return 'text';
   }
@@ -410,6 +419,7 @@
       const labels = domReactionLabels(row);
       if (labels.length) rec.reactionLabels = labels; // fiber-এ না পেলে শুধু লেখা
     }
+    if (rec.isUnsent) { rec.unsentLabel = rec.text; rec.text = null; }
     rec.type = typeOf(rec);
     return rec;
   }
