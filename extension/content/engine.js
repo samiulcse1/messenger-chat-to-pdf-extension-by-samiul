@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.3.5';
+  const VERSION = '0.3.6';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -353,6 +353,8 @@
   }
 
   const MEDIA_KINDS = ['image', 'video', 'gif', 'sticker', 'audio'];
+  // src নেই, বা শুধু data: preview (E2EE-র ছোট ছবি) → পূর্ণ file আনার চেষ্টা দরকার
+  const needsFull = (a) => MEDIA_KINDS.includes(a.kind) && (!a.src || a.src.startsWith('data:'));
   function typeOf(rec) {
     if (rec.isUnsent) return 'unsent';
     const k = rec.attachments.map((a) => a.kind);
@@ -451,7 +453,7 @@
   // https URL হলে background নিজে fetch করে (signed URL, তাই দেরি নয়)।
   const MEDIA_MAX = 40 * 1024 * 1024;
   const mediaQ = [];
-  const mediaSeen = new Set(); // key যেগুলোর src পাওয়া গেছে
+  const mediaSeen = new Map(); // key → 1 (data: preview) | 2 (পূর্ণ file); ভালো copy এলে আবার save
   let mediaBusy = 0;
   function b64(buf) {
     const u8 = new Uint8Array(buf);
@@ -466,8 +468,9 @@
       a.mediaKey = key;
       if (!a.src && !a._blob) { a.status = 'missing'; return; }
       a.status = 'queued';
-      if (mediaSeen.has(key)) return;
-      mediaSeen.add(key);
+      const q = a._blob || !a.src.startsWith('data:') ? 2 : 1;
+      if ((mediaSeen.get(key) || 0) >= q) return;
+      mediaSeen.set(key, q);
       mediaQ.push({ key, src: a.src, blob: a._blob || null, kind: a.kind, messageId: rec.id });
     });
     for (const a of rec.attachments) { delete a._blob; if (a.src && a.src.startsWith('data:')) a.src = a.src.slice(0, 40) + '…'; } // chat.json ছোট রাখা
@@ -491,6 +494,12 @@
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         let blob = job.blob || blobs.get(job.src) || null;
+        if (!blob && job.src.startsWith('data:')) {
+          const m = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(job.src);
+          if (!m) throw new Error('bad data url');
+          if (m[2]) { post('media', { ...base, mime: m[1] || null, size: Math.floor(m[3].length * 3 / 4), b64: m[3], preview: true }); return; }
+          blob = new Blob([decodeURIComponent(m[3])], { type: m[1] || 'application/octet-stream' });
+        }
         if (!blob) blob = await (await fetch(job.src)).blob();
         if (blob.size > MEDIA_MAX) { post('media', { ...base, error: 'too-large', size: blob.size }); return; }
         post('media', { ...base, mime: blob.type || null, size: blob.size, b64: b64(await blob.arrayBuffer()) });
@@ -523,7 +532,7 @@
     const tries = mediaTries.get(rec.id) || 0;
     if (tries >= 2) return null;
     mediaTries.set(rec.id, tries + 1);
-    const missing = rec.attachments.filter((a) => MEDIA_KINDS.includes(a.kind) && !a.src);
+    const missing = rec.attachments.filter(needsFull);
     if (!missing.length) return null;
     row.scrollIntoView({ block: 'center' });
     const diag = { at: Date.now(), try: tries + 1 };
@@ -556,7 +565,7 @@
         const g = got.splice(best, 1)[0];
         images.push({ att: a, url: g.url, blob: g.blob });
       }
-      if (!images.length && !(ok && domMedia(row).media.some((m) => m.kind !== 'audio')) && state.viewerFails < 4) {
+      if (!images.length && !(ok && domMedia(row).media.some((m) => m.kind !== 'audio' && /^blob:/.test(m.src))) && state.viewerFails < 4) {
         const v = await viewerGrab(row, want.length);
         diag.viewer = v.diag;
         for (const a of want) {
@@ -759,7 +768,7 @@
         state.names[rec.senderId] = rec.senderName;
         names[rec.senderId] = rec.senderName;
       }
-      if (rec.attachments.some((a) => MEDIA_KINDS.includes(a.kind) && !a.src)) needMedia.push({ row, rec });
+      if (rec.attachments.some(needsFull)) needMedia.push({ row, rec });
       const sig = sigOf(rec);
       if (state.seen.get(rec.id) === sig) continue;
       state.seen.set(rec.id, sig);
@@ -792,8 +801,11 @@
       if (!m) continue;
       const fresh = normalize(m, row, state.thread);
       for (const im of r.images || []) {
-        const a = fresh.attachments.find((x) => x.kind !== 'audio' && MEDIA_KINDS.includes(x.kind) && !x.src && (!im.att.fbid || x.fbid === im.att.fbid));
-        if (a) { a.src = im.url; a._blob = im.blob; }
+        const a = fresh.attachments.find((x) => x.kind !== 'audio' && needsFull(x) && !x._blob && (!im.att.fbid || x.fbid === im.att.fbid));
+        if (a) {
+          if (a.src && a.src.startsWith('data:')) a.previewSrc = 'data:(preview)';
+          a.src = im.url; a._blob = im.blob; a.fullFrom = im.via || 'blob';
+        }
       }
       if (r.voice) {
         const a = fresh.attachments.find((x) => x.kind === 'audio' && !x.src);
