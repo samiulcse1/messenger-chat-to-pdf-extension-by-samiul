@@ -1,0 +1,31 @@
+# Personal / private working files: never commit
+HANDOFF*.md
+handoffs/
+notes/
+private/
+probe-results/
+**/results/
+probe-*.json
+*.chat.json
+chat.json
+exports/
+*.pdf
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+*.crx
+secrets.*
+credentials*.json
+
+# Local tooling
+.claude/
+.vscode/
+.idea/
+node_modules/
+dist/
+*.log
+Thumbs.db
+.DS_Store
