@@ -38,6 +38,7 @@ const CHUNK = 1200; // PDF ভাগে ভাগে print (README D9): প্�
 
 async function load() {
   await FBX_loadLang(); // ভাষা আগে, তারপর page আঁকা
+  await FBX_loadTheme();
   if (!thread) { $('chat').innerHTML = '<p class="loading">কোন chat তা জানা যায়নি (URL-এ thread নেই)।</p>'; return; }
   const { meta, messages } = await FBX_DB.getThread(thread);
   const mediaMeta = await FBX_DB.mediaMeta(thread);

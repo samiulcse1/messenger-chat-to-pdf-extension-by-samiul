@@ -102,7 +102,14 @@ function setBusy(kind) {
 // ------------------------------------------------------------ init
 (async () => {
   await FBX_loadLang();
+  const theme = await FBX_loadTheme();
   FBX_applyI18n();
+  // ⚙ settings panel (থিম)
+  const markTheme = (th) => document.querySelectorAll('[data-theme-pick]').forEach((b) => b.classList.toggle('on', b.dataset.themePick === th));
+  markTheme(theme);
+  $('gear').onclick = (e) => { e.stopPropagation(); $('panel').hidden = !$('panel').hidden; $('gear').classList.toggle('on', !$('panel').hidden); };
+  document.addEventListener('click', (e) => { if (!$('panel').hidden && !$('panel').contains(e.target)) { $('panel').hidden = true; $('gear').classList.remove('on'); } });
+  document.querySelectorAll('[data-theme-pick]').forEach((b) => { b.onclick = async () => { await FBX_setTheme(b.dataset.themePick); markTheme(b.dataset.themePick); }; });
   for (const b of document.querySelectorAll('.lang button')) {
     b.onclick = async () => { await FBX_setLang(b.dataset.lang); FBX_applyI18n(); if (warnKey) warn(warnKey, warnVars); render(); };
   }

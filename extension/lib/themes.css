@@ -1,0 +1,26 @@
+/* থিম — শুধু রঙের variable। popup, viewer আর PDF সবাই এগুলো ব্যবহার করে।
+   নতুন থিম যোগ করতে: একটা [data-theme="…"] block + i18n-এ নাম + popup-এর তালিকায় একটা লাইন। */
+:root, [data-theme="midnight"] {
+  --grad: linear-gradient(135deg, #0b1226 0%, #18213f 55%, #232c52 100%);
+  --primary: #1d2a57; --primary-2: #2b3a75; --primary-tint: #eef0f6;
+  --accent: #c9a45c; --accent-2: #e3c789; --accent-deep: #b8924a; --accent-ink: #8a6a2f;
+  --accent-tint: #f5efe2; --accent-line: #eadcc0; --on-accent: #1a1406;
+}
+[data-theme="emerald"] {
+  --grad: linear-gradient(135deg, #04201a 0%, #0b3a2f 55%, #12503f 100%);
+  --primary: #0f4c3a; --primary-2: #17644d; --primary-tint: #e9f3ef;
+  --accent: #d4af6a; --accent-2: #ecd7a3; --accent-deep: #b8924a; --accent-ink: #7a5b23;
+  --accent-tint: #f4efe1; --accent-line: #e8dbbd; --on-accent: #1a1406;
+}
+[data-theme="graphite"] {
+  --grad: linear-gradient(135deg, #0f1012 0%, #1b1d21 55%, #2a2d33 100%);
+  --primary: #2a2d33; --primary-2: #3c4048; --primary-tint: #f0f1f3;
+  --accent: #9fb4c7; --accent-2: #cfdbe6; --accent-deep: #7f97ad; --accent-ink: #4f6478;
+  --accent-tint: #eef2f6; --accent-line: #d6dee6; --on-accent: #0d1117;
+}
+[data-theme="royal"] {
+  --grad: linear-gradient(135deg, #22080f 0%, #3a1020 55%, #551a2d 100%);
+  --primary: #561a2e; --primary-2: #722540; --primary-tint: #f6eef1;
+  --accent: #d4af6a; --accent-2: #ecd7a3; --accent-deep: #b8924a; --accent-ink: #7a5b23;
+  --accent-tint: #f6efe6; --accent-line: #ead9c4; --on-accent: #1a1406;
+}

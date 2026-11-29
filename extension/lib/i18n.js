@@ -10,6 +10,8 @@ const FBX_I18N = {
     o_fetchMedia: 'ছবি ও voice সংগ্রহ করুন', o_fetchMedia_sub: 'সব ছবি আর voice message PDF-এ রাখে। একটু সময় বেশি লাগে; voice শব্দ ছাড়া চালিয়ে নেওয়া হয়',
     o_guard: 'Reload থেকে সুরক্ষা', o_guard_sub: 'Facebook নিজে page reload করলে কাজ থামে না। চলার সময় উপরে হলুদ bar দেখাবে — বন্ধ করবেন না',
     b_starting: 'শুরু হচ্ছে…', b_stopping: 'থামছে…', sec_options: 'সেটিংস', sec_progress: 'অগ্রগতি',
+    set_title: 'পছন্দমতো সাজান', set_theme: 'থিম', set_lang: 'ভাষা', set_btn: 'সেটিংস',
+    th_midnight: 'Midnight Gold', th_emerald: 'Emerald', th_graphite: 'Graphite', th_royal: 'Royal Wine',
     b_start: 'Start', b_stop: 'Stop', b_viewer: 'Chat দেখুন / PDF download', b_clear: 'এই chat-এর data মুছুন', b_reload: '↻ Page reload করুন',
     reload_hint: 'Chat page একবার reload করলে extension সবচেয়ে ভালো কাজ করে।',
     log_title: 'Run log (শেষ ৮টা ঘটনা)', log_empty: 'এখনো কিছু নেই',
@@ -45,6 +47,8 @@ const FBX_I18N = {
     o_fetchMedia: 'Collect photos & voice', o_fetchMedia_sub: 'Keeps every photo and voice message in the PDF. Takes a little longer; voice is played silently',
     o_guard: 'Reload protection', o_guard_sub: 'Keeps going even if Facebook reloads the page. A yellow bar shows while running — don\'t close it',
     b_starting: 'Starting…', b_stopping: 'Stopping…', sec_options: 'Settings', sec_progress: 'Progress',
+    set_title: 'Personalize', set_theme: 'Theme', set_lang: 'Language', set_btn: 'Settings',
+    th_midnight: 'Midnight Gold', th_emerald: 'Emerald', th_graphite: 'Graphite', th_royal: 'Royal Wine',
     b_start: 'Start', b_stop: 'Stop', b_viewer: 'View chat / Download PDF', b_clear: 'Delete this chat\'s data', b_reload: '↻ Reload page',
     reload_hint: 'Reload the chat page once for best results.',
     log_title: 'Run log (last 8 events)', log_empty: 'Nothing yet',
@@ -91,6 +95,30 @@ const FBX_NOTE_EN = [
 ];
 
 let FBX_LANG = 'bn';
+const FBX_THEMES = ['midnight', 'emerald', 'graphite', 'royal'];
+// থিম: শুধু <html data-theme> বদলায় (lib/themes.css-এর variable); অজানা মান হলে Midnight
+async function FBX_loadTheme() {
+  const st = (await chrome.storage.local.get('settings')).settings || {};
+  const th = FBX_THEMES.includes(st.theme) ? st.theme : 'midnight';
+  document.documentElement.dataset.theme = th;
+  return th;
+}
+async function FBX_setTheme(th) {
+  if (!FBX_THEMES.includes(th)) th = 'midnight';
+  const st = (await chrome.storage.local.get('settings')).settings || {};
+  st.theme = th;
+  await chrome.storage.local.set({ settings: st });
+  document.documentElement.dataset.theme = th;
+}
+// অন্য page-এ (popup ↔ viewer) থিম বদলালে এখানেও সঙ্গে সঙ্গে
+try {
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area === 'local' && ch.settings && ch.settings.newValue) {
+      const th = ch.settings.newValue.theme;
+      if (FBX_THEMES.includes(th)) document.documentElement.dataset.theme = th;
+    }
+  });
+} catch { /* */ }
 async function FBX_loadLang() {
   const st = (await chrome.storage.local.get('settings')).settings || {};
   FBX_LANG = st.lang === 'en' ? 'en' : 'bn';

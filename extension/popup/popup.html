@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>Messenger Chat Exporter</title>
+  <link rel="stylesheet" href="../lib/themes.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
@@ -15,8 +16,21 @@
       </div>
     </div>
     <div class="hero-right">
-      <div class="lang"><button data-lang="en">EN</button><button data-lang="bn">বাংলা</button></div>
+      <div class="hero-row">
+        <div class="lang"><button data-lang="en">EN</button><button data-lang="bn">বাংলা</button></div>
+        <button id="gear" class="gear" data-i18n-title="set_btn" aria-label="Settings">⚙</button>
+      </div>
       <span id="status" class="pill">…</span>
+    </div>
+    <div id="panel" class="panel" hidden>
+      <div class="panel-title" data-i18n="set_title"></div>
+      <div class="panel-label" data-i18n="set_theme"></div>
+      <div class="themes">
+        <button class="th" data-theme-pick="midnight"><i style="background:linear-gradient(135deg,#0b1226,#232c52)"><b style="background:#c9a45c"></b></i><span data-i18n="th_midnight"></span></button>
+        <button class="th" data-theme-pick="emerald"><i style="background:linear-gradient(135deg,#04201a,#12503f)"><b style="background:#d4af6a"></b></i><span data-i18n="th_emerald"></span></button>
+        <button class="th" data-theme-pick="graphite"><i style="background:linear-gradient(135deg,#0f1012,#2a2d33)"><b style="background:#9fb4c7"></b></i><span data-i18n="th_graphite"></span></button>
+        <button class="th" data-theme-pick="royal"><i style="background:linear-gradient(135deg,#22080f,#551a2d)"><b style="background:#d4af6a"></b></i><span data-i18n="th_royal"></span></button>
+      </div>
     </div>
   </header>
 
