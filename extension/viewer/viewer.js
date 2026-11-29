@@ -66,9 +66,11 @@ function attHtml(a, m) {
   const label = (t) => `<span class="print-only file">${esc(t)}</span>`;
   switch (a.kind) {
     case 'image': case 'gif': case 'sticker':
+      if (!a.mediaKey) return `<span class="file">🖼 ${esc(t('v_photoOff'))}</span>`;
       return media ? `<img class="${a.kind === 'sticker' ? 'sticker' : 'photo'}" src="${media.url}" data-size="${media.size || 0}" alt="${esc(a.alt || a.label || a.kind)}" decoding="async">`
         : `<span class="missing">🖼 ${a.kind} (${esc(t('v_notFound'))})</span>`;
     case 'audio':
+      if (!a.mediaKey) return `<span class="file">🎤 ${dur(a.durationMs)} · ${esc(t('v_voiceOff'))}</span>`;
       return media ? `<audio controls preload="none" src="${media.url}"></audio>${label(`🎤 voice ${dur(a.durationMs)} · ${file}`)}<span class="no-print file">🎤 ${dur(a.durationMs)}</span>`
         : `<span class="missing">🎤 voice ${dur(a.durationMs)} (${esc(t('v_notFound'))})</span>`;
     case 'video':

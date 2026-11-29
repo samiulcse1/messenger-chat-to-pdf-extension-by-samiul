@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.7.0';
+  const VERSION = '0.9.0';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -355,7 +355,7 @@
   const MEDIA_KINDS = ['image', 'video', 'gif', 'sticker', 'audio'];
   // src নেই, বা শুধু data: preview (E2EE-র ছোট ছবি) → পূর্ণ file আনার চেষ্টা দরকার
   // src নেই → আনার চেষ্টা দরকার। (v0.3.6 E2EE run: data: ছবির size = filesize হুবহু, অর্থাৎ পূর্ণ ছবি)
-  const needsFull = (a) => MEDIA_KINDS.includes(a.kind) && !a.src;
+  const needsFull = (a) => MEDIA_KINDS.includes(a.kind) && !a.src && (a.kind !== 'audio' || state.fetchVoice) && (a.kind === 'audio' || state.fetchPhotos);
   function typeOf(rec) {
     if (rec.isUnsent) return 'unsent';
     const k = rec.attachments.map((a) => a.kind);
@@ -481,6 +481,8 @@
   function queueMedia(rec, noFetch) {
     rec.attachments.forEach((a, i) => {
       if (!MEDIA_KINDS.includes(a.kind)) return;
+      if (a.kind === 'audio' && !state.fetchVoice) { a.status = 'off'; return; } // voice সংগ্রহ বন্ধ
+      if (a.kind !== 'audio' && !state.fetchPhotos) { a.status = 'off'; return; } // ছবি/video সংগ্রহ বন্ধ
       const key = rec.id + '_' + i;
       a.mediaKey = key;
       if (noFetch) { a.status = 'queued'; return; } // আগের run-এ save হয়েছে
@@ -556,7 +558,7 @@
     const diag = { at: Date.now(), try: tries + 1 };
     // ১) ছবি/ভিডিও: lazy-load হওয়ার জন্য অপেক্ষা
     const images = [];
-    if (missing.some((a) => a.kind !== 'audio') && state.imageFails < 6) {
+    if (state.fetchPhotos && missing.some((a) => a.kind !== 'audio') && state.imageFails < 6) {
       const want = missing.filter((a) => a.kind !== 'audio');
       const got = [];
       // FB আগেই decrypt করে রাখলে: জমা blob-এর মধ্যে ঠিক filesize-এর ছবি
@@ -591,7 +593,7 @@
     }
     // ২) voice: play চাপা
     let voice = null;
-    if (missing.some((a) => a.kind === 'audio') && state.batches >= state.voicePauseUntil) {
+    if (state.fetchVoice && missing.some((a) => a.kind === 'audio') && state.batches >= state.voicePauseUntil) {
       const btn = playButton(row);
       diag.playButton = btn ? (btn.getAttribute('aria-label') || 'yes') : null;
       if (btn) {
@@ -656,7 +658,8 @@
     newestMs: null,
     startedAt: null,
     stop: false,
-    fetchMedia: true,
+    fetchPhotos: true, // ছবি না পেলে screen-এ এনে নিশ্চিতভাবে নামানো
+    fetchVoice: false, // voice: শব্দ ছাড়া play চেপে নামানো (ধীর, তাই ঐচ্ছিক)
     guard: false,          // চলার সময় beforeunload দিয়ে reload আটকানো
     resumeBeforeMs: null,  // reload-এর পর: এর চেয়ে নতুন message আগেই তোলা আছে
     resumed: 0,
@@ -777,7 +780,7 @@
 
   // media বাকি থাকা row-গুলো একটা একটা করে (প্রতি batch-এ সর্বোচ্চ 8টা)
   async function fillMissing(needMedia) {
-    if (!state.fetchMedia) return;
+    if (!state.fetchPhotos && !state.fetchVoice) return;
     let n = 0;
     for (const { row, rec } of needMedia) {
       if (state.stop || n >= 8) break;
@@ -874,7 +877,7 @@
   }
 
   // ------------------------------------------------------------ main loop
-  async function run({ fromBottom = true, fetchMedia = true, guard = false, resumeBeforeMs = null, resumed = 0, timeoutMs = 10000, maxMisses = 4 } = {}) {
+  async function run({ fromBottom = true, fetchPhotos, fetchVoice, fetchMedia = true, guard = false, resumeBeforeMs = null, resumed = 0, timeoutMs = 10000, maxMisses = 4 } = {}) {
     if (state.status === 'running') return;
     const thread = threadFromUrl();
     if (!thread) { state.status = 'error'; state.note = 'কোনো chat খোলা নেই (URL-এ /t/… নেই)'; sendStatus(); return; }
@@ -882,7 +885,9 @@
     state.thread = thread;
     state.selfId = state.selfId || selfIdFromCookie();
     state.stop = false;
-    state.fetchMedia = fetchMedia;
+    // পুরোনো `fetchMedia` (v0.8 পর্যন্ত) এলে: ছবি = সেটা, voice = সেটা
+    state.fetchPhotos = typeof fetchPhotos === 'boolean' ? fetchPhotos : !!fetchMedia;
+    state.fetchVoice = typeof fetchVoice === 'boolean' ? fetchVoice : false;
     state.guard = !!guard;
     state.resumeBeforeMs = typeof resumeBeforeMs === 'number' ? resumeBeforeMs : null;
     state.resumed = resumed || 0;

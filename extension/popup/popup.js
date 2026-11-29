@@ -122,7 +122,7 @@ function setBusy(kind) {
 
   // settings মনে রাখা
   const st = (await chrome.storage.local.get('settings')).settings || {};
-  for (const id of ['fetchMedia', 'guard']) {
+  for (const id of ['fetchPhotos', 'fetchVoice', 'guard']) {
     if (typeof st[id] === 'boolean') $(id).checked = st[id];
     $(id).onchange = async () => {
       const cur = (await chrome.storage.local.get('settings')).settings || {};
@@ -135,7 +135,7 @@ function setBusy(kind) {
   $('start').onclick = async () => {
     setBusy('start');
     if (!(await send('status'))) { setBusy(null); return; } // engine আছে কিনা (না থাকলে inject)
-    const args = { fromBottom: !$('resume').checked, fetchMedia: $('fetchMedia').checked, guard: $('guard').checked };
+    const args = { fromBottom: !$('resume').checked, fetchPhotos: $('fetchPhotos').checked, fetchVoice: $('fetchVoice').checked, guard: $('guard').checked };
     const r = await chrome.runtime.sendMessage({ from: 'popup', type: 'start', tabId: tab.id, thread, args });
     if (!r || !r.ok) { warn('w_startFail'); setBusy(null); }
     resumeTouched = false;
