@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <title>Messenger Chat Exporter</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>Messenger Chat Exporter</h1>
+  <div id="warn" class="warn" hidden></div>
+
+  <section class="stats">
+    <div><span class="k">অবস্থা</span><span id="status">…</span></div>
+    <div><span class="k">জমা message</span><span id="stored">0</span></div>
+    <div><span class="k">batch</span><span id="batches">0</span></div>
+    <div><span class="k">সবচেয়ে পুরোনো</span><span id="oldest">–</span></div>
+    <div><span class="k">সবচেয়ে নতুন</span><span id="newest">–</span></div>
+    <div><span class="k">সময় লেগেছে</span><span id="elapsed">–</span></div>
+    <div><span class="k">media (save / ব্যর্থ)</span><span id="media">–</span></div>
+  </section>
+  <p id="note" class="note"></p>
+
+  <label class="opt"><input type="checkbox" id="fromBottom" checked> শুরুতে একদম নিচে (সবচেয়ে নতুন message-এ) যাও</label>
+
+  <div class="btns">
+    <button id="start" class="primary">Start</button>
+    <button id="stop">Stop</button>
+  </div>
+  <div class="btns">
+    <button id="export">Export chat.json</button>
+    <button id="exportMedia">Export media</button>
+  </div>
+  <div class="btns">
+    <button id="clear" class="danger">এই chat-এর data মুছুন</button>
+  </div>
+  <p class="hint">চলার সময় FB tab সামনে রাখুন, scroll বা click করবেন না। Popup বন্ধ করলেও কাজ চলবে। আবার Start দিলে আগের data-র সঙ্গে মিলিয়ে নেবে (messageId দিয়ে)।</p>
+  <script src="../db.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

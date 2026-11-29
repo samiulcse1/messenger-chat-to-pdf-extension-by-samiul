@@ -1,5 +1,7 @@
 /*
- * FBX Probe v0.5.0 — fb-chat-exporter Phase 0
+ * FBX Probe v0.6.0 — fb-chat-exporter Phase 0
+ * v0.6: int64 [high,low] decode (msgShape.decoded), FBX.rowData() (attachment/reaction props খোঁজা),
+ *       scroll stall fix (top-এ থাকলে একটু নিচে নেমে আবার top)।
  * v0.5: fiber map কাজ করে (v0.4)। FBX.msgShape(): props.message object-এর সব key (redacted)।
  *       scrollTest এখন নতুন messageId গোনে (FB row virtualize করে, row-সংখ্যা ভরসাযোগ্য নয়)।
  * v0.4: DOM-এ __reactFiber$ নেই, কিন্তু __reactContainer$ আছে → root থেকে fiber tree ঘুরে map (buildFiberMap)।
@@ -26,7 +28,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '0.5.0';
+  const VERSION = '0.6.0';
   const LS_KEY = 'fbx_probe_log_v1';
   const now = () => Date.now();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -534,6 +536,12 @@
       const idsBefore = seenIds.size;
       const sh0 = ctx.scroller.scrollHeight;
       const s = performance.now();
+      // v0.6: আগে থেকেই top-এ থাকলে scrollTop=0 দিলে scroll event হয় না → FB load করে না (12s stall)।
+      // তাই একটু নিচে নামিয়ে আবার top-এ।
+      if (Math.abs(ctx.scroller.scrollTop) < 5) {
+        ctx.scroller.scrollTop = getComputedStyle(ctx.scroller).flexDirection === 'column-reverse' ? -200 : 200;
+        await new Promise((r) => requestAnimationFrame(r));
+      }
       toTop(ctx.scroller);
       const grew = await waitFor(
         () => rowCount(ctx) > before || ctx.scroller.scrollHeight > sh0 + 5,
@@ -697,14 +705,43 @@
     }
   }
 
+  // Lightspeed int64 = [high, low] → number
+  function i64(v) {
+    if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'number' && typeof v[1] === 'number') {
+      return v[0] * 4294967296 + (v[1] >>> 0);
+    }
+    return v;
+  }
+  const isoOf = (ms) => (typeof ms === 'number' && ms > 1e12 && ms < 2.5e12 ? new Date(ms).toISOString() : null);
+
+  function decodeMsg(m, row) {
+    const aria = row ? maskText(row.getAttribute('aria-label')) : '';
+    return {
+      timestampIso: isoOf(i64(m.timestampMs)),
+      localTime: isoOf(i64(m.timestampMs)) ? new Date(i64(m.timestampMs)).toString().slice(0, 24) : null,
+      ariaMasked: aria.slice(0, 40),
+      senderIdLen: String(i64(m.senderId) || '').length,
+      textLen: typeof m.text === 'string' ? m.text.length : null,
+      editCount: i64(m.editCount),
+      isUnsent: m.isUnsent, isForwarded: m.isForwarded,
+      displayedContentTypes: i64(m.displayedContentTypes),
+      messageRenderingType: i64(m.messageRenderingType),
+      sendStatus: i64(m.sendStatus),
+      hasReply: !!m.replySourceId,
+      replySourceIso: isoOf(i64(m.replySourceTimestampMs)),
+      replyType: i64(m.replyType), replySourceType: i64(m.replySourceType),
+    };
+  }
+
   function msgShape({ n = 8 } = {}) {
     buildFiberMap();
     const ctx = locate();
     const msgs = [];
+    const pairs = [];
     const seen = new Set();
     for (const r of ctx.rows.slice().reverse()) {
       const m = messageOf(r);
-      if (m && !seen.has(m.messageId)) { seen.add(m.messageId); msgs.push(m); }
+      if (m && !seen.has(m.messageId)) { seen.add(m.messageId); msgs.push(m); pairs.push([m, r]); }
     }
     // সব message-এর key-এর union + প্রতিটা key-এর মানের ধরন
     const union = {};
@@ -722,11 +759,85 @@
       fiberMap: fiberMapInfo, messagesFound: msgs.length,
       keyCount: Object.keys(unionOut).length,
       keys: unionOut,
+      decoded: pairs.map(([m, r]) => decodeMsg(m, r)),
       samples: msgs.slice(0, n).map((m) => shape(m, 3, new WeakSet(), 200)),
     };
     console.log(`[FBX] msgShape: ${msgs.length} message, ${out.keyCount} key`, out);
     download('probe-msgshape.json', out);
     return out;
+  }
+
+  // ---------------------------------------------------------------- row subtree props (v0.6)
+  // attachment / reaction / sticker / voice ইত্যাদির data message object-এ নেই →
+  // row-এর পুরো fiber subtree-তে কোন prop key-এ আছে খোঁজা
+  const ATT_RE = /attach|reaction|sticker|xma|image|photo|video|audio|voice|blob|media|preview|playable|filename|filesize|^url$|uri|emoji|gif|share|duration|participant|contact|displayname|^name$|avatar|profile/i;
+
+  function rowData({ maxRows = 40 } = {}) {
+    buildFiberMap();
+    const ctx = locate();
+    const rows = ctx.rows.filter((r) => r.getAttribute('aria-label') || r.querySelector('img'));
+    const agg = {}; // path -> {count, types:Set, comps:Set}
+    const perRow = [];
+    for (const row of rows.slice(-maxRows)) {
+      const rf = fiberOf(row);
+      if (!rf) continue;
+      const found = new Set();
+      const stack = rf.child ? [rf.child] : [];
+      let visited = 0;
+      while (stack.length && visited < 4000) {
+        const f = stack.pop();
+        visited++;
+        const p = f.memoizedProps;
+        if (p && typeof p === 'object' && !p.$$typeof) {
+          const comp = fiberName(f);
+          const hits = [];
+          findInterestingRe(p, 'props', 2, hits, new WeakSet(), ATT_RE);
+          for (const [path, val] of hits) {
+            const key = comp + ' :: ' + path;
+            const a = (agg[key] = agg[key] || { count: 0, types: new Set() });
+            a.count++;
+            a.types.add(typeof val === 'object' ? JSON.stringify(val).slice(0, 60) : String(val));
+            found.add(path.split('.').slice(-1)[0]);
+          }
+        }
+        if (f.sibling) stack.push(f.sibling);
+        if (f.child) stack.push(f.child);
+      }
+      perRow.push({
+        imgs: row.querySelectorAll('img').length,
+        audio: row.querySelectorAll('audio').length,
+        video: row.querySelectorAll('video').length,
+        ariaMasked: maskText(row.getAttribute('aria-label')).slice(0, 50),
+        fibers: visited,
+        keys: [...found].slice(0, 30),
+      });
+    }
+    const aggOut = Object.entries(agg)
+      .sort((a, b) => b[1].count - a[1].count)
+      .slice(0, 150)
+      .map(([k, v]) => ({ where: k, count: v.count, values: [...v.types].slice(0, 3) }));
+    const out = { probe: 'rowdata', version: VERSION, at: new Date().toISOString(), rows: perRow.length, agg: aggOut, perRow };
+    console.log(`[FBX] rowData: ${perRow.length} row, ${aggOut.length} key-path`, out);
+    download('probe-rowdata.json', out);
+    return out;
+  }
+
+  function findInterestingRe(obj, path, depth, hits, seen, re) {
+    if (!obj || typeof obj !== 'object' || depth < 0 || seen.has(obj)) return;
+    if (obj.$$typeof || (typeof Node !== 'undefined' && obj instanceof Node)) return;
+    seen.add(obj);
+    for (const k of Object.keys(obj).slice(0, 60)) {
+      if (k === 'children' || k === 'className' || k === 'xstyle' || k === 'style') continue;
+      let v;
+      try { v = obj[k]; } catch { continue; }
+      const p = path + '.' + k;
+      if (re.test(k)) {
+        if (v && typeof v === 'object' && !Array.isArray(v)) hits.push([p, 'obj{' + Object.keys(v).slice(0, 10).join(',') + '}']);
+        else hits.push([p, Array.isArray(v) ? `arr[${v.length}]` : redact(v)]);
+      }
+      if (hits.length > 60) return;
+      if (v && typeof v === 'object') findInterestingRe(v, p, depth - 1, hits, seen, re);
+    }
   }
 
   // ---------------------------------------------------------------- pick (manual anchor)
@@ -759,10 +870,11 @@
   }
 
   window.FBX = {
-    VERSION, inspect, diag, msgShape, scrollTest, soak, logStart, report, clearLog, pick,
+    VERSION, inspect, diag, msgShape, rowData, scrollTest, soak, logStart, report, clearLog, pick,
     stop() { stopFlag = true; console.log('[FBX] থামানো হচ্ছে…'); },
     _locate: locate,
     _mask: maskText,
+    _i64: i64,
   };
   console.log(`%c[FBX] Probe v${VERSION} লোড হয়েছে। শুরু: FBX.inspect()`, 'color:#0a0;font-weight:bold');
 })();

@@ -1,0 +1,17 @@
+body { font: 13px/1.45 system-ui, "Noto Sans Bengali", sans-serif; width: 320px; margin: 0; padding: 12px 14px; color: #1c1e21; }
+h1 { font-size: 15px; margin: 0 0 10px; }
+.stats { display: grid; gap: 3px; background: #f0f2f5; border-radius: 8px; padding: 8px 10px; }
+.stats div { display: flex; justify-content: space-between; gap: 8px; }
+.stats .k { color: #65676b; }
+.stats span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
+.note { min-height: 1.4em; color: #65676b; margin: 6px 0; }
+.warn { background: #fff4e5; border: 1px solid #f0b46a; border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; }
+.opt { display: block; margin: 4px 0 8px; }
+.btns { display: flex; gap: 6px; margin-bottom: 6px; }
+button { flex: 1; padding: 7px 6px; border: 1px solid #ccd0d5; background: #fff; border-radius: 6px; cursor: pointer; font: inherit; }
+button:hover:not(:disabled) { background: #f2f3f5; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: #1877f2; border-color: #1877f2; color: #fff; }
+button.primary:hover:not(:disabled) { background: #166fe5; }
+button.danger { color: #c62828; }
+.hint { color: #65676b; font-size: 11.5px; margin: 6px 0 0; }

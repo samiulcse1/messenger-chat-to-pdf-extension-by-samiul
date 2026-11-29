@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Messenger Chat Exporter",
+  "version": "0.2.0",
+  "description": "Export one Messenger chat's full history (exact time, sender, reply, edit/unsent) to chat.json, with images, stickers and voice saved locally. Runs locally, nothing is sent anywhere.",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage", "downloads", "unlimitedStorage"],
+  "host_permissions": ["https://www.facebook.com/*", "https://*.fbcdn.net/*", "https://*.fbsbx.com/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup/popup.html", "default_title": "Messenger Chat Exporter" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.facebook.com/*"],
+      "js": ["content/engine.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.facebook.com/*"],
+      "js": ["content/bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
