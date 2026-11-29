@@ -2,6 +2,9 @@
 // MAIN world থেকে chrome.runtime পাওয়া যায় না, আর isolated world থেকে React-এর expando দেখা যায় না,
 // তাই দুই ভাগ।
 (() => {
+  // popup নিজে inject করলে দুবার যেন না বসে
+  if (window.__FBX_BRIDGE__ && window.__FBX_BRIDGE__ === chrome.runtime.id) return;
+  window.__FBX_BRIDGE__ = chrome.runtime.id;
   const TAG = 'FBX_EXT_v1';
 
   // engine → background

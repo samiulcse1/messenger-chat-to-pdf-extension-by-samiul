@@ -22,11 +22,31 @@ function dur(ms) {
 
 function warn(text) { $('warn').hidden = !text; $('warn').textContent = text || ''; }
 
-function send(cmd, args) {
-  return chrome.tabs.sendMessage(tab.id, { to: 'engine', cmd, args }).then(() => true, () => {
-    warn('এই tab-এ extension এখনো চালু হয়নি। Tab-টা একবার reload করুন (F5)।');
-    return false;
-  });
+// content script না থাকলে (tab আগে খোলা, বা Chrome inject করেনি) popup নিজেই বসায়।
+// তখন blob hook (document_start) দেরিতে বসে, তাই E2EE ছবি/voice-এর জন্য F5 করে চালানো ভালো।
+let injected = false;
+async function inject() {
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content/engine.js'], world: 'MAIN' });
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content/bridge.js'] });
+  injected = true;
+}
+async function send(cmd, args) {
+  const msg = { to: 'engine', cmd, args };
+  try {
+    await chrome.tabs.sendMessage(tab.id, msg);
+    return true;
+  } catch (e1) {
+    try {
+      await inject();
+      await chrome.tabs.sendMessage(tab.id, msg);
+      warn('Extension এই tab-এ নিজে চালু করা হলো। ভালো ফলের জন্য (E2EE ছবি/voice) পরে একবার F5 দিয়ে আবার খুলুন।');
+      return true;
+    } catch (e2) {
+      warn('Extension এই tab-এ চালু করা যাচ্ছে না। Chrome-এর কারণ: ' + ((e2 && e2.message) || e2) +
+        ' | chrome://extensions-এ দেখুন: extension চালু আছে কিনা, "Errors" আছে কিনা, আর Details → Site access = "On all sites"।');
+      return false;
+    }
+  }
 }
 
 async function render() {
