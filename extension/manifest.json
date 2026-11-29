@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Messenger Chat Exporter",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "description": "Export one Messenger chat's full history (exact time, sender, reply, edit/unsent) to chat.json, with reactions, images, videos and voice notes saved locally. Runs locally, nothing is sent anywhere.",
   "minimum_chrome_version": "111",
   "permissions": ["storage", "downloads", "unlimitedStorage", "power", "scripting", "debugger", "alarms"],

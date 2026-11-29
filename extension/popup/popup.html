@@ -20,8 +20,10 @@
     </div>
   </header>
 
+  <!-- সতর্কবার্তা + দরকার হলে ঠিক পাশেই reload বোতাম -->
   <div id="warn" class="warn" hidden>
     <span id="warnText"></span>
+    <button id="reload" class="btn-reload" data-i18n="b_reload" data-i18n-title="reload_hint" hidden></button>
   </div>
 
   <div class="cols">
@@ -52,10 +54,7 @@
         <button id="stop" class="btn stop" data-i18n="b_stop">Stop</button>
       </div>
       <button id="openViewer" class="btn pdf full" data-i18n="b_viewer"></button>
-      <div class="btns">
-        <button id="reload" class="btn ghost" data-i18n="b_reload" data-i18n-title="reload_hint"></button>
-        <button id="clear" class="btn danger" data-i18n="b_clear"></button>
-      </div>
+      <button id="clear" class="link-danger" data-i18n="b_clear"></button>
     </section>
   </div>
 

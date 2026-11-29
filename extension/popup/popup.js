@@ -18,10 +18,13 @@ function dur(ms) {
   return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
 }
 
+// যে বার্তায় page reload করলে সমাধান হয়, সেখানে পাশেই "Reload this page"
+const NEEDS_RELOAD = new Set(['w_injected', 'w_cantRun', 'w_startFail']);
 function warn(key, vars) {
   warnKey = key; warnVars = vars || null;
   $('warn').hidden = !key;
   $('warnText').textContent = key ? t(key, vars) : '';
+  $('reload').hidden = !NEEDS_RELOAD.has(key);
 }
 
 // content script না থাকলে (tab আগে খোলা, বা Chrome inject করেনি) popup নিজেই বসায়।
@@ -78,7 +81,6 @@ async function render() {
   if (!resumeTouched && !running && !busy) $('resume').checked = !!(mine && stored > 0 && ['stopped', 'stalled', 'error'].includes(st));
   $('openViewer').disabled = !thread || stored === 0;
   $('clear').disabled = !thread || running || stored === 0;
-  $('reload').disabled = !tab || !/^https:\/\/www\.(facebook|messenger)\.com\//.test(tab.url || '');
   if (thread) {
     const ms = await FBX_DB.mediaStats(thread);
     const pend = mine && s.mediaPending ? ` · ${t('left')} ${s.mediaPending}` : '';
