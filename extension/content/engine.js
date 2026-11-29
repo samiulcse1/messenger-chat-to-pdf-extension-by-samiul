@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.3.1';
+  const VERSION = '0.3.2';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -233,9 +233,15 @@
     const add = (a) => { if (!a.src || seen.has(a.src)) return; seen.add(a.src); media.push(a); };
     for (const im of row.querySelectorAll('img')) {
       const src = im.currentSrc || im.src;
-      if (!src || src.startsWith('data:')) continue;
+      if (!src) continue;
       const r = im.getBoundingClientRect();
       const alt = im.alt || im.getAttribute('aria-label') || null;
+      if (src.startsWith('data:')) {
+        // E2EE-তে chat-এর ছোট ছবি data: URL হতে পারে (v0.3.1 run)। ছোট placeholder/emoji বাদ।
+        if (Math.max(r.width, r.height) < 100 || src.length < 3000) continue;
+        add({ kind: 'image', src, preview: true, width: im.naturalWidth || Math.round(r.width) || null, height: im.naturalHeight || Math.round(r.height) || null, alt });
+        continue;
+      }
       if (!src.startsWith('blob:')) {
         const stickerish = /sticker|gif/i.test(alt || '');
         if (!stickerish && Math.max(r.width, r.height) < 100) continue;
@@ -261,8 +267,9 @@
     }
     for (const el of row.querySelectorAll('[style*="background-image"]')) {
       const m = /url\(["']?([^"')]+)["']?\)/.exec(el.style.backgroundImage || '');
-      if (!m || m[1].startsWith('data:')) continue;
+      if (!m) continue;
       const r = el.getBoundingClientRect();
+      if (m[1].startsWith('data:') && (Math.max(r.width, r.height) < 100 || m[1].length < 3000)) continue;
       if (!m[1].startsWith('blob:') && Math.max(r.width, r.height) < 60) continue;
       const label = el.getAttribute('aria-label') || el.closest('[aria-label]')?.getAttribute('aria-label') || null;
       add({ kind: /sticker/i.test(label || '') ? 'sticker' : 'image', src: m[1], width: Math.round(r.width) || null, height: Math.round(r.height) || null, alt: label });
@@ -452,7 +459,7 @@
       mediaSeen.add(key);
       mediaQ.push({ key, src: a.src, blob: a._blob || null, kind: a.kind, messageId: rec.id });
     });
-    for (const a of rec.attachments) delete a._blob;
+    for (const a of rec.attachments) { delete a._blob; if (a.src && a.src.startsWith('data:')) a.src = a.src.slice(0, 40) + '…'; } // chat.json ছোট রাখা
     pumpMedia();
   }
   function pumpMedia() {
@@ -467,8 +474,8 @@
     }
   }
   async function saveMedia(job) {
-    const base = { key: job.key, thread: state.thread, messageId: job.messageId, kind: job.kind, src: job.src };
-    if (!job.blob && job.src && !job.src.startsWith('blob:')) { post('mediaUrl', base); return; }
+    const base = { key: job.key, thread: state.thread, messageId: job.messageId, kind: job.kind, src: job.src && job.src.startsWith('data:') ? job.src.slice(0, 40) + '…' : job.src };
+    if (!job.blob && job.src && !/^(blob|data):/.test(job.src)) { post('mediaUrl', base); return; }
     let lastErr = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -538,6 +545,15 @@
         const g = got.splice(best, 1)[0];
         images.push({ att: a, url: g.url, blob: g.blob });
       }
+      if (!images.length && !(ok && domMedia(row).media.some((m) => m.kind !== 'audio')) && state.viewerFails < 4) {
+        const v = await viewerGrab(row, want.length);
+        diag.viewer = v.diag;
+        for (const a of want) {
+          if (!v.got.length) break;
+          images.push({ att: a, url: v.got[0].url, blob: v.got.shift().blob });
+        }
+        state.viewerFails = images.length ? 0 : state.viewerFails + 1;
+      }
       const loaded = ok || images.length > 0;
       state.imageFails = loaded ? 0 : state.imageFails + 1;
       diag.imageLoaded = loaded;
@@ -570,16 +586,67 @@
     return { voice, images, diag };
   }
 
+  // ছবির box-এ click করে viewer খোলা → নতুন image blob বা viewer-এর বড় <img> → Escape দিয়ে বন্ধ
+  function closeViewer() {
+    const btn = document.querySelector('[role="dialog"] [aria-label="Close" i], [aria-label="Close viewer" i], [role="dialog"] [aria-label="বন্ধ করুন"]');
+    if (btn) { btn.click(); return 'button'; }
+    for (const t of [document.activeElement || document.body, document]) {
+      t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true }));
+    }
+    return 'escape';
+  }
+  async function viewerGrab(row, need) {
+    const diag = {};
+    const got = [];
+    let best = null, area = 0;
+    for (const b of row.querySelectorAll('[role="button"]')) {
+      const r = b.getBoundingClientRect();
+      if (r.width >= 100 && r.height >= 100 && r.width * r.height > area) { best = b; area = r.width * r.height; }
+    }
+    if (!best) { diag.button = null; return { got, diag }; }
+    const dialogsBefore = document.querySelectorAll('[role="dialog"]').length;
+    const l = (url, blob) => { if (/^image\//.test(blob.type || '') && blob.size > 5000) got.push({ url, blob }); };
+    blobListeners.add(l);
+    best.click();
+    await waitFor(() => got.length >= need || bigViewerImg(dialogsBefore), 5000);
+    await sleep(300);
+    blobListeners.delete(l);
+    if (!got.length) {
+      const im = bigViewerImg(dialogsBefore);
+      if (im) {
+        const src = im.currentSrc || im.src;
+        got.push({ url: src, blob: blobs.get(src) || null });
+        diag.viewerImg = src.split(':')[0];
+      }
+    }
+    diag.button = true;
+    diag.got = got.map((g) => (g.blob ? { type: g.blob.type, size: g.blob.size } : 'url'));
+    diag.closed = closeViewer();
+    await sleep(400);
+    if (document.querySelectorAll('[role="dialog"]').length > dialogsBefore) { diag.closed2 = closeViewer(); await sleep(400); }
+    return { got, diag };
+  }
+  function bigViewerImg(dialogsBefore) {
+    const ds = document.querySelectorAll('[role="dialog"]');
+    if (ds.length <= dialogsBefore) return null;
+    for (const im of ds[ds.length - 1].querySelectorAll('img')) {
+      const r = im.getBoundingClientRect();
+      const src = im.currentSrc || im.src || '';
+      if (r.width >= 200 && r.height >= 150 && im.complete && im.naturalWidth > 0 && !src.startsWith('data:')) return im;
+    }
+    return null;
+  }
+
   // ছবি না পেলে row-এর গঠনের ছোট নমুনা (লেখা ছাড়া) — পরের fix-এর জন্য
   function domShape(row) {
     const out = [];
     const walk = (el, d) => {
-      if (out.length > 60 || d > 9) return;
+      if (out.length > 80 || d > 18) return;
       const r = el.getBoundingClientRect();
-      if (r.width >= 60 && r.height >= 60) {
+      if ((r.width >= 60 && r.height >= 60) || el.tagName === 'IMG' || el.tagName === 'image') {
         const st = el.getAttribute('style') || '';
         out.push(`${d}:${el.tagName.toLowerCase()}${el.getAttribute('role') ? '[' + el.getAttribute('role') + ']' : ''} ${Math.round(r.width)}x${Math.round(r.height)}` +
-          (/background-image/.test(st) ? ' bg' : '') + (el.tagName === 'IMG' ? ' src=' + String(el.currentSrc || el.src).split(':')[0] : '') +
+          (/background-image/.test(st) ? ' bg' : '') + (el.tagName === 'IMG' ? ' src=' + String(el.currentSrc || el.src || 'none').split(':')[0] + ' ' + (el.naturalWidth || 0) + 'n' : '') +
           (el.tagName === 'CANVAS' ? ' canvas' : ''));
       }
       for (const c of el.children) walk(c, d + 1);
@@ -607,6 +674,7 @@
     stop: false,
     fetchMedia: true,
     imageFails: 0,
+    viewerFails: 0,
     voiceFails: 0,
     voiceNote: '',
   };
@@ -614,7 +682,7 @@
     state.seen.clear(); state.names = {}; state.oldestMs = state.newestMs = null; state.batches = 0;
     state.mediaDone = 0; state.missingMedia = 0; state.system = 0; state.health = null;
     mediaSeen.clear(); mediaTries.clear();
-    state.imageFails = 0; state.voiceFails = 0; state.voiceNote = '';
+    state.imageFails = 0; state.viewerFails = 0; state.voiceFails = 0; state.voiceNote = '';
   }
 
   // facebook.com/messages/t/<id>, /messages/e2ee/t/<id>, messenger.com/t/<id>, /e2ee/t/<id>
@@ -802,7 +870,7 @@
     state.selfId = state.selfId || selfIdFromCookie();
     state.stop = false;
     state.fetchMedia = fetchMedia;
-    state.imageFails = 0; state.voiceFails = 0; state.voiceNote = '';
+    state.imageFails = 0; state.viewerFails = 0; state.voiceFails = 0; state.voiceNote = '';
     state.status = 'running';
     state.note = '';
     state.startedAt = Date.now();
