@@ -2,7 +2,7 @@
 
 A Chrome extension (Manifest V3) that exports an entire Facebook Messenger conversation, including text, photos, stickers, emoji, voice notes, videos, replies, reactions and exact timestamps, into **one** searchable, Messenger-styled PDF.
 
-> **Status:** 🚧 Alpha (v0.7). Captures a full conversation (text, exact timestamps, senders, replies, edits/unsends, reactions, photos, videos, voice notes), guards against Facebook's auto-reload and resumes on its own, and builds one PDF: Messenger-style pages printed in chunks and merged, with month/day bookmarks, clickable replies across the whole file, page numbers, and voice notes, videos and `chat.json` embedded as attachments.
+> **Status:** 🚧 Beta (v0.9). All planned features are built. Capture and media have been verified on live chats (including end-to-end encrypted ones); the reload guard and the full PDF pipeline still need a long real-world run.
 
 ---
 
@@ -18,27 +18,41 @@ Existing tools fall short for long conversations:
 
 This project focuses on four things: **completeness**, **stability over long runs**, **accurate metadata**, and **a single, readable PDF** that stays useful for later analysis.
 
-## Planned features
+## Features
 
-- Full history capture by scrolling upward, with de-duplication by message ID
-- Exact per-message timestamps, sender, reply target, reactions, edited/unsent flags
-- Media: images (resized), stickers, GIF first frame, voice notes and videos as embedded PDF attachments
-- One final PDF with:
-  - Messenger-like bubble layout
-  - Bookmarks by year → month → day
-  - Clickable reply links
-  - Correct Bengali/Unicode text and emoji (rendered by Chrome's own print engine)
-- `chat.json` embedded inside the PDF for programmatic analysis
-- Crash-safe: data is stored in extension storage (IndexedDB/OPFS) and can be resumed after a reload or crash
+**Capture**
+- Full history by scrolling upward, de-duplicated by message ID
+- Exact per-message timestamp, sender, reply target, reactions (who and when), edited / forwarded / unsent flags, system rows
+- Works in end-to-end encrypted chats (reads the decrypted text the page shows)
+- Photos at full size, stickers, videos, and (optionally) voice notes; a profile picture for each participant
+- Data is saved to the extension's IndexedDB as it arrives, so a crash or reload loses nothing
+
+**Reload guard**
+- Keeps the tab awake and non-discardable while running
+- Optionally blocks Facebook's automatic reload; if a reload still happens, the run resumes on its own and skips quickly past what is already saved
+- A watchdog reloads a stalled tab (at most three times); every event goes to a run log
+
+**One PDF**
+- Cover page with participants, message / photo / voice / video counts and the date range
+- Messenger-like bubbles with avatars, month / day headings, sequence numbers and exact times (`YYYY-MM-DD (Ddd) HH:mm:ss GMT±h`)
+- Clickable reply links across the whole file, month → day bookmarks, page numbers
+- Voice notes, videos and `chat.json` (all data, for analysis) embedded as PDF attachments
+- A list of media that could not be saved, at the end
+- Correct Bengali/Unicode text and emoji (rendered by Chrome's own print engine)
+
+**Interface**
+- English / বাংলা, switchable
+- Four themes: Midnight Gold (default), Emerald, Graphite, Royal Wine, chosen from a small ⚙ panel
 - **100% local**: nothing is sent to any server
 
 ## How it works (short)
 
 ```
-Messenger tab ──(MAIN-world reader: React fiber tree → message objects)──┐
-                                                                          ▼
-                     Dashboard (extension page): store, media queue, reload guard,
-                     resume navigator, PDF pipeline (chunked render → merge → one file)
+Messenger tab ──(page-context reader: React fiber tree → message objects)──┐
+                                                                            ▼
+        Service worker: stores batches (IndexedDB), fetches media, reload guard, resume
+                                                                            ▼
+        Viewer page: Messenger-style chat → printed in chunks → merged into one PDF
 ```
 
 Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
@@ -51,22 +65,32 @@ tools/probe/probe.js   Phase 0 DevTools probe (inspects page structure; prints n
 extension/             the Chrome extension (MV3)
   content/engine.js    capture engine (page context: reads React data, scrolls, collects)
   content/bridge.js    relay between the page and the extension
-  background.js        service worker: stores batches, fetches media
-  db.js                IndexedDB store (messages, threads, media)
-  popup/               Start / Stop / Export UI
+  background.js        service worker: stores batches, fetches media, reload guard
+  db.js                IndexedDB store (messages, threads, media, logs)
+  popup/               progress, settings, Start / Stop, run log
   viewer/              Messenger-style chat page and PDF pipeline (chunked print → merge)
-  lib/                 pdf-lib 1.17.1 (MIT, unmodified) and shared export code
+  lib/                 pdf-lib 1.17.1 (MIT, unmodified), export code, i18n.js (EN/বাংলা), themes.css
 ```
 
-## Using the extension (alpha)
+## Using the extension
 
 1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the `extension/` folder.
-2. Open a conversation at `facebook.com/messages/t/<id>` (or `/messages/e2ee/t/<id>`) and reload the tab once.
-3. Click the extension icon → **Start**. Keep the tab in front and don't scroll while it runs.
-4. When it finishes (or after **Stop**), click **View chat / PDF download**.
-5. On the chat page, click **PDF download**: one PDF goes to Downloads (voice notes, videos and `chat.json` are embedded inside it).
+2. Open a conversation at `facebook.com/messages/t/<id>` (or `/messages/e2ee/t/<id>`). If the popup asks, click **Reload page**.
+3. Click the extension icon, check the settings, then **Start**. Keep the tab visible and don't scroll in it; closing the popup is fine.
+4. When it finishes (or after **Stop**), click **View chat / Download PDF**, then **Download PDF**. One file goes to Downloads.
 
-Everything stays on your computer. Captured data is kept in the extension's own storage, so a page reload doesn't lose it. Press **Start** again to continue; duplicates are merged by message id.
+Settings in the popup:
+
+| Setting | Default | What it does |
+|---|---|---|
+| Continue where you stopped | automatic | On if the last run was stopped or stalled; off for a new run |
+| Collect photos | on | Keeps every photo in the PDF |
+| Collect voice messages | off | Optional; plays each voice note silently to save it, so runs are slower |
+| Reload protection | on | Keeps going even if Facebook reloads the page |
+
+On the chat page you can also turn off photos, leave out the embedded voice/video files, or choose **Lighter PDF** (large photos as 1600 px JPEG).
+
+Embedded voice notes and videos open in Adobe Reader or Foxit; Chrome's PDF viewer doesn't show attachments.
 
 ## Running the probe (developers)
 
@@ -81,11 +105,12 @@ The probe outputs only structure: key names, value types, lengths, timestamps an
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Probe the DOM and React data, measure scroll speed, diagnose reloads | ✅ done |
-| 1 | MV3 skeleton, capture engine, IndexedDB, resume, `chat.json` export | 🚧 mostly done (v0.3) |
-| 1.5 | Reload guard, diagnostics, fast resume | 🚧 v0.4 (block reload, auto-resume, watchdog, run log) |
-| 2 | Media download queue (OPFS) | 🚧 started (photos/videos; voice pending) |
-| 3 | PDF pipeline (chunked render → merge → bookmarks) | 🚧 v0.5 (chunked print, merge, bookmarks, cross-chunk reply links) |
-| 4 | Reply links, attachments, cover page, settings | 🚧 v0.5 (attachments, cover page, page numbers) |
+| 1 | MV3 skeleton, capture engine, IndexedDB, resume | ✅ done (verified on live chats) |
+| 1.5 | Reload guard, watchdog, run log, fast resume | ✅ built · ⏳ long-run test pending |
+| 2 | Media: photos, stickers, videos, voice notes, avatars | ✅ done (verified, incl. E2EE) |
+| 3 | PDF pipeline (chunked print → merge → bookmarks, cross-chunk links) | ✅ built · ⏳ full-size test pending |
+| 4 | Cover, attachments, page numbers, themes, EN/বাংলা | ✅ done |
+| 5 | Jump-to-position resume via search (only if needed) | 💤 not planned yet |
 
 ## Privacy & disclaimer
 
