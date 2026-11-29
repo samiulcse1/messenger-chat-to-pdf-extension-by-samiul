@@ -2,7 +2,7 @@
 
 A Chrome extension (Manifest V3) that exports an entire Facebook Messenger conversation, including text, photos, stickers, emoji, voice notes, videos, replies, reactions and exact timestamps, into **one** searchable, Messenger-styled PDF.
 
-> **Status:** 🚧 Early alpha (v0.2). The extension captures a full conversation to `chat.json` (text, exact timestamps, senders, replies, edits/unsends, reactions), and saves photos and videos. Voice notes, the reload guard and the PDF are still in development. See [Roadmap](#roadmap).
+> **Status:** 🚧 Early alpha (v0.3). The extension captures a full conversation to `chat.json` (text, exact timestamps, senders, replies, edits/unsends, reactions with who reacted, system events), and saves photos, videos and voice notes. The full reload guard and the PDF are still in development. See [Roadmap](#roadmap).
 
 ---
 
@@ -78,7 +78,7 @@ The probe outputs only structure: key names, value types, lengths, timestamps an
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Probe the DOM and React data, measure scroll speed, diagnose reloads | ✅ done |
-| 1 | MV3 skeleton, capture engine, IndexedDB, resume, `chat.json` export | 🚧 mostly done (v0.2) |
+| 1 | MV3 skeleton, capture engine, IndexedDB, resume, `chat.json` export | 🚧 mostly done (v0.3) |
 | 1.5 | Reload guard, diagnostics, fast resume | ⏳ |
 | 2 | Media download queue (OPFS) | 🚧 started (photos/videos; voice pending) |
 | 3 | PDF pipeline (chunked render → merge → bookmarks) | ⏳ |

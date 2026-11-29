@@ -98,6 +98,15 @@ const FBX_DB = (() => {
     return { saved, failed, bytes };
   }
 
+  // key → {ok, mime, size, error} (export-এ attachment-এর status বসাতে)
+  async function mediaMeta(thread) {
+    const db = await open();
+    const all = await req(db.transaction('media').objectStore('media').index('thread').getAll(thread));
+    const out = {};
+    for (const m of all) out[m.key] = { ok: !!m.blob, mime: m.mime || null, size: m.size || null, error: m.error || null };
+    return out;
+  }
+
   // একটা একটা করে (সব blob একসঙ্গে memory-তে না তুলে)
   async function eachMedia(thread, fn) {
     const db = await open();
@@ -123,5 +132,5 @@ const FBX_DB = (() => {
     await done(tx);
   }
 
-  return { putBatch, count, getThread, listThreads, clearThread, putMedia, mediaStats, eachMedia };
+  return { putBatch, count, getThread, listThreads, clearThread, putMedia, mediaStats, mediaMeta, eachMedia };
 })();

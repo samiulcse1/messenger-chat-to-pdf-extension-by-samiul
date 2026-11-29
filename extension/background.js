@@ -32,17 +32,32 @@ function pumpFetch() {
     fetching++;
     (async () => {
       const rec = { key: p.key, thread: p.thread, messageId: p.messageId, kind: p.kind, src: p.src };
-      try {
-        const res = await fetch(p.src, { credentials: 'include' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const blob = await res.blob();
-        Object.assign(rec, { blob, mime: blob.type || null, size: blob.size });
-      } catch (e) {
-        rec.error = String(e && e.message || e).slice(0, 120);
+      // ৩ বার চেষ্টা, মাঝে অপেক্ষা বাড়ে (1s, 3s)
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const res = await fetch(p.src, { credentials: 'include' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const blob = await res.blob();
+          Object.assign(rec, { blob, mime: blob.type || null, size: blob.size });
+          delete rec.error;
+          break;
+        } catch (e) {
+          rec.error = String(e && e.message || e).slice(0, 120);
+          if (attempt < 2) await new Promise((r) => setTimeout(r, 1000 * (attempt * 2 + 1)));
+        }
       }
       await FBX_DB.putMedia(rec);
     })().catch((e) => console.error('[FBX] fetchMedia', e)).finally(() => { fetching--; pumpFetch(); });
   }
+}
+
+// Reload guard-এর প্রথম স্তর: চলার সময় tab যেন Chrome discard না করে, আর PC/screen যেন ঘুমিয়ে না পড়ে
+const runningTabs = new Set();
+function guard(tabId, running) {
+  if (running) runningTabs.add(tabId); else runningTabs.delete(tabId);
+  chrome.tabs.update(tabId, { autoDiscardable: !running }).catch(() => {});
+  if (runningTabs.size) chrome.power.requestKeepAwake('display');
+  else chrome.power.releaseKeepAwake();
 }
 
 // batch-গুলো ক্রমে লেখা হয় (একই message দুই transaction-এ race না করে)
@@ -75,6 +90,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const full = { ...s, stored };
         await setStatus(tabId, full);
         badge(tabId, stored, s.status);
+        guard(tabId, s.status === 'running');
       }).catch((e) => console.error('[FBX] status', e));
     }
     return;
@@ -87,4 +103,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove('status:' + tabId));
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.storage.session.remove('status:' + tabId);
+  if (runningTabs.delete(tabId) && !runningTabs.size) chrome.power.releaseKeepAwake();
+});

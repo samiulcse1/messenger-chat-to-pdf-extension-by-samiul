@@ -17,10 +17,13 @@
     <div><span class="k">সবচেয়ে নতুন</span><span id="newest">–</span></div>
     <div><span class="k">সময় লেগেছে</span><span id="elapsed">–</span></div>
     <div><span class="k">media (save / ব্যর্থ)</span><span id="media">–</span></div>
+    <div><span class="k">media পাওয়া যায়নি</span><span id="missing">0</span></div>
+    <div><span class="k">memory (FB tab)</span><span id="heap">–</span></div>
   </section>
   <p id="note" class="note"></p>
 
   <label class="opt"><input type="checkbox" id="fromBottom" checked> শুরুতে একদম নিচে (সবচেয়ে নতুন message-এ) যাও</label>
+  <label class="opt"><input type="checkbox" id="fetchMedia" checked> ছবি/voice নিশ্চিতভাবে নামাও (একটু ধীর; voice-এর জন্য play চাপে, শব্দ ছাড়া)</label>
 
   <div class="btns">
     <button id="start" class="primary">Start</button>
@@ -33,7 +36,7 @@
   <div class="btns">
     <button id="clear" class="danger">এই chat-এর data মুছুন</button>
   </div>
-  <p class="hint">চলার সময় FB tab সামনে রাখুন, scroll বা click করবেন না। Popup বন্ধ করলেও কাজ চলবে। আবার Start দিলে আগের data-র সঙ্গে মিলিয়ে নেবে (messageId দিয়ে)।</p>
+  <p class="hint">চলার সময় FB tab সামনে রাখুন, scroll বা click করবেন না। Popup বন্ধ করলেও কাজ চলবে। আবার Start দিলে আগের data-র সঙ্গে মিলিয়ে নেবে (messageId দিয়ে)। Reload হলে: আবার Start। শুধু Stop করে থাকলে: "নিচে যাও" টিক তুলে Start।</p>
   <script src="../db.js"></script>
   <script src="popup.js"></script>
 </body>

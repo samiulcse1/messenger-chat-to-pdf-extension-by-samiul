@@ -4,12 +4,13 @@ let thread = null;
 let last = null;
 let mediaSaved = 0;
 let exportingMedia = false;
+let busyNote = false; // export চলার সময় note যেন status-এ ঢাকা না পড়ে
 
-const STATUS_BN = { idle: 'প্রস্তুত', running: 'চলছে…', done: 'শেষ ✓', stopped: 'থামানো', error: 'সমস্যা' };
+const STATUS_BN = { idle: 'প্রস্তুত', running: 'চলছে…', done: 'শেষ ✓', stalled: 'থেমে আছে (শেষ কিনা নিশ্চিত নয়)', stopped: 'থামানো', error: 'সমস্যা' };
 
 function threadFromUrl(u) {
   try {
-    const m = /\/messages\/(?:e2ee\/)?t\/([^/?#]+)/.exec(new URL(u).pathname);
+    const m = /^(?:\/messages)?\/(?:e2ee\/)?t\/([^/?#]+)/.exec(new URL(u).pathname);
     return m ? m[1] : null;
   } catch { return null; }
 }
@@ -40,7 +41,9 @@ async function render() {
   $('oldest').textContent = fmt(s && s.thread === thread && s.oldest);
   $('newest').textContent = fmt(s && s.thread === thread && s.newest);
   $('elapsed').textContent = s && s.startedAt && s.thread === thread ? dur((running ? Date.now() : s.at) - s.startedAt) : '–';
-  $('note').textContent = (s && s.thread === thread && s.note) || '';
+  if (!busyNote) $('note').textContent = (s && s.thread === thread && s.note) || '';
+  $('missing').textContent = s && s.thread === thread ? (s.missingMedia || 0) : 0;
+  $('heap').textContent = s && s.heapMB ? s.heapMB + ' MB' : '–';
   $('start').disabled = !thread || running;
   $('stop').disabled = !running;
   $('export').disabled = !thread || stored === 0;
@@ -55,7 +58,7 @@ async function render() {
 }
 
 // ------------------------------------------------------------ export
-function buildExport(meta, messages) {
+function buildExport(meta, messages, mediaMeta) {
   const names = (meta && meta.names) || {};
   const selfId = meta && meta.selfId;
   messages.sort((a, b) =>
@@ -65,9 +68,14 @@ function buildExport(meta, messages) {
 
   const ids = new Set(messages.map((m) => m.id));
   const people = new Map();
-  let unsent = 0, edited = 0, replies = 0, forwarded = 0, attachments = 0, reacted = 0;
+  let unsent = 0, edited = 0, replies = 0, forwarded = 0, attachments = 0, reacted = 0, system = 0;
+  let mediaSaved = 0, mediaMissing = 0;
   const kinds = {};
-  const out = messages.map((m) => {
+  const types = {};
+  const nameOf = (id) => (id && selfId && id === selfId ? 'You' : names[id] || null);
+  const out = messages.map((m, idx) => {
+    types[m.type || 'text'] = (types[m.type || 'text'] || 0) + 1;
+    if (m.type === 'system') { system++; const { thread: _t, ...r } = m; return { seq: idx + 1, ...r }; }
     const isSelf = m.isSelf || (selfId && m.senderId === selfId) || false;
     const senderName = isSelf ? 'You' : (m.senderName || names[m.senderId] || null);
     const p = people.get(m.senderId) || { id: m.senderId, name: senderName, isSelf, messageCount: 0 };
@@ -78,14 +86,24 @@ function buildExport(meta, messages) {
     if (m.isEdited) edited++;
     if (m.reply) replies++;
     if (m.isForwarded) forwarded++;
-    for (const a of m.attachments || []) { attachments++; kinds[a.kind] = (kinds[a.kind] || 0) + 1; }
+    const atts = (m.attachments || []).map((a) => {
+      attachments++; kinds[a.kind] = (kinds[a.kind] || 0) + 1;
+      if (!a.mediaKey) return a;
+      const mm = mediaMeta[a.mediaKey];
+      const status = mm && mm.ok ? 'saved' : mm ? 'failed' : 'missing';
+      if (status === 'saved') mediaSaved++; else mediaMissing++;
+      return { ...a, status, savedMime: mm && mm.mime, savedSize: mm && mm.size, error: (mm && mm.error) || undefined };
+    });
     if ((m.reactions || []).length) reacted++;
-    const { thread: _t, ...rest } = m;
+    const { thread: _t, fiberHints: _h, ...rest } = m;
     return {
+      seq: idx + 1,
       ...rest,
       isSelf,
       senderName,
-      reply: m.reply ? { ...m.reply, inExport: ids.has(m.reply.messageId) } : null,
+      attachments: atts,
+      reactions: (m.reactions || []).map((r) => ({ ...r, byName: nameOf(r.byId) })),
+      reply: m.reply ? { ...m.reply, toName: nameOf(m.reply.toUserId), inExport: ids.has(m.reply.messageId) } : null,
     };
   });
 
@@ -97,18 +115,21 @@ function buildExport(meta, messages) {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     thread,
     selfId: selfId || null,
-    participants: [...people.values()].sort((a, b) => b.messageCount - a.messageCount),
+    participants: [...people.values()].filter((p) => p.id).sort((a, b) => b.messageCount - a.messageCount),
     stats: {
       messages: out.length,
       first: out[0]?.time ?? null,
       last: out[out.length - 1]?.time ?? null,
-      unsent, edited, replies, forwarded, attachments, attachmentKinds: kinds, messagesWithReactions: reacted,
+      types, unsent, edited, replies, forwarded, system,
+      attachments, attachmentKinds: kinds, mediaSaved, mediaMissing, messagesWithReactions: reacted,
       captureComplete: !!(last && last.thread === thread && last.status === 'done'),
+      lastRunStatus: last && last.thread === thread ? last.status : null,
     },
     notes: [
       'time = UTC ISO; timestampMs = epoch ms (FB-এর নিজের মান)।',
-      'attachments[].mediaKey = Export media-র file-এর নাম (media/<mediaKey>.<ext>)। ছবি = chat-এ দেখানো preview size।',
-      'reactions = FB-এর aria-label যেমন আছে (এখনো parse করা নয়)। fiberHints = পরের version-এর জন্য FB-এর ভেতরের field-এর নমুনা।',
+      'seq = ক্রমিক নম্বর। type = text | image | video | voice | sticker | gif | share | link | file | unsent | system।',
+      'attachments[].mediaKey = Export media-র file-এর নাম (<mediaKey>.<ext>); status = saved | failed | missing। fb = FB-এর attachment-এর সব field।',
+      'reactions = [{emoji, byId, byName, time}]। system = call log/nickname ইত্যাদি (সময় আনুমানিক, কাছের message থেকে)।',
       'raw = FB message object-এর সব primitive field (int64 decode করা)।',
     ],
     messages: out,
@@ -117,11 +138,12 @@ function buildExport(meta, messages) {
 
 async function doExport() {
   $('export').disabled = true;
+  busyNote = true;
   $('note').textContent = 'Export তৈরি হচ্ছে…';
   try {
     await chrome.runtime.sendMessage({ from: 'popup', type: 'flush' });
     const { meta, messages } = await FBX_DB.getThread(thread);
-    const data = buildExport(meta, messages);
+    const data = buildExport(meta, messages, await FBX_DB.mediaMeta(thread));
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const day = new Date().toISOString().slice(0, 10);
@@ -132,6 +154,7 @@ async function doExport() {
     $('note').textContent = 'Export ব্যর্থ: ' + (e && e.message || e);
   } finally {
     $('export').disabled = false;
+    setTimeout(() => { busyNote = false; }, 4000);
   }
 }
 
@@ -139,6 +162,7 @@ async function doExport() {
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/aac': 'aac', 'video/mp4': 'mp4', 'video/webm': 'webm' };
 async function doExportMedia() {
   exportingMedia = true;
+  busyNote = true;
   $('exportMedia').disabled = true;
   const folder = `chat-${thread}-media`;
   let n = 0;
@@ -159,6 +183,7 @@ async function doExportMedia() {
   } finally {
     exportingMedia = false;
     $('exportMedia').disabled = false;
+    setTimeout(() => { busyNote = false; }, 4000);
   }
 }
 
@@ -166,8 +191,8 @@ async function doExportMedia() {
 (async () => {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   thread = tab && tab.url ? threadFromUrl(tab.url) : null;
-  if (!tab || !/^https:\/\/www\.facebook\.com\//.test(tab.url || '')) {
-    warn('facebook.com/messages-এ একটা chat খুলে তারপর এই popup খুলুন।');
+  if (!tab || !/^https:\/\/www\.(facebook|messenger)\.com\//.test(tab.url || '')) {
+    warn('facebook.com/messages (বা messenger.com)-এ একটা chat খুলে তারপর এই popup খুলুন।');
   } else if (!thread) {
     warn('কোনো chat খোলা নেই। বাঁ দিক থেকে একটা chat বেছে নিন।');
   } else {
@@ -175,7 +200,7 @@ async function doExportMedia() {
   }
 
   $('start').onclick = async () => {
-    if (await send('start', { fromBottom: $('fromBottom').checked })) setTimeout(render, 300);
+    if (await send('start', { fromBottom: $('fromBottom').checked, fetchMedia: $('fetchMedia').checked })) setTimeout(render, 300);
   };
   $('stop').onclick = () => send('stop');
   $('export').onclick = doExport;
