@@ -3,7 +3,7 @@
 //  ২) pdf-lib দিয়ে সব ভাগ জোড়া → একটাই PDF
 //  ৩) জোড়ার পর: reply link (ভাগ পেরিয়েও), মাস/দিন bookmark, পুরো PDF-এ page নম্বর
 //  ৪) voice, video আর chat.json PDF-এর ভেতরে attachment (Adobe/Foxit-এ খোলে; Chrome-এর viewer খোলে না)
-//  ৫) একটাই folder-এ download: Downloads/<folder>/chat.pdf + chat.json + media/…
+//  ৫) শুধু একটা PDF file download (voice/video/chat.json PDF-এর ভেতরে)
 // নিজের extension page-এ debugger attach না হলে → window.print() fallback (তখন একটা pass, attachment ছাড়া)।
 (() => {
   const { PDFDocument, PDFName, PDFString, PDFHexString, PDFArray, PDFDict, PDFNumber, PDFNull, PDFRef, StandardFonts, rgb } = PDFLib;
@@ -229,37 +229,20 @@
     return { n, total, skipped };
   }
 
-  // ---------- একটা folder-এ সব download (PDF, chat.json, media)
-  const EXTS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/aac': 'aac', 'video/mp4': 'mp4', 'video/webm': 'webm' };
-  const extFor = (mime) => (EXTS[mime] || (mime && mime.split('/')[1]) || 'bin').replace(/[^a-z0-9]/gi, '');
+  // ---------- PDF download
   const safe = (s) => String(s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'chat';
   async function dl(blob, path) {
     const url = URL.createObjectURL(blob);
     try { await chrome.downloads.download({ url, filename: path, saveAs: false, conflictAction: 'uniquify' }); }
     finally { setTimeout(() => URL.revokeObjectURL(url), 5 * 60000); }
   }
-  async function saveFiles(folder) {
-    const { meta, messages, mediaMeta } = DATA;
-    const logs = (await FBX_DB.getLogs(thread)).map(({ id, ...l }) => ({ ...l, time: new Date(l.at).toISOString() }));
-    const json = JSON.stringify(FBX_buildExport(meta, messages.slice(), mediaMeta, logs, { thread }), null, 1);
-    await dl(new Blob([json], { type: 'application/json' }), `${folder}/chat.json`);
-    let n = 0;
-    await FBX_DB.eachMedia(thread, async (m) => {
-      if (!m.blob) return;
-      const sub = m.key.startsWith('avatar_') ? 'media/avatars' : 'media';
-      await dl(m.blob, `${folder}/${sub}/${m.key.replace(/[^\w.@$-]/g, '_')}.${extFor(m.mime)}`);
-      if (++n % 20 === 0) progress(`media download: ${n}…`);
-    });
-    return n;
-  }
-
   // test-এর জন্য (node-এ merge যাচাই)
   window.FBX_pdfInternals = { collectDests, fixLinks, buildOutline, pageNumbers, linkTargetName, numOrNull };
 
   window.FBX_makePdf = async function () {
     const btn = document.getElementById('makePdf');
     const day = new Date().toISOString().slice(0, 10);
-    const folder = safe(`Messenger chat - ${document.getElementById('tbTitle').textContent} - ${day}`);
+    const pdfName = safe(`Messenger chat - ${document.getElementById('tbTitle').textContent} - ${day}`) + '.pdf';
     btn.disabled = true;
     const tab = await chrome.tabs.getCurrent();
     const target = { tabId: tab.id };
@@ -319,19 +302,15 @@
 
       progress('PDF: file তৈরি হচ্ছে…');
       const bytes = await out.save({ addDefaultPage: false });
-      await dl(new Blob([bytes], { type: 'application/pdf' }), `${folder}/chat.pdf`);
-      progress('chat.json আর media download হচ্ছে…');
-      const nMedia = await saveFiles(folder);
+      await dl(new Blob([bytes], { type: 'application/pdf' }), pdfName);
       const secs = Math.round((Date.now() - t0) / 1000);
-      progress(`✓ Downloads/${folder}/ — chat.pdf (${MB(bytes.length)}, ${out.getPageCount()} page, bookmark ${marks} মাস, link ${links.fixed}` +
-        `${att.n ? `, ভেতরে file ${att.n}` : ''}${att.skipped ? `, সীমার কারণে বাদ ${att.skipped}` : ''}) + chat.json + media ${nMedia}টা · ${secs}s`);
+      progress(`✓ Downloads/${pdfName} — ${MB(bytes.length)}, ${out.getPageCount()} page, bookmark ${marks} মাস, link ${links.fixed}` +
+        `${att.n ? `, ভেতরে voice/video ${att.n}টা + chat.json` : ''}${att.skipped ? `, সীমার কারণে বাদ ${att.skipped}` : ''} · ${secs}s`);
     } catch (e) {
       console.error(e);
       sections.forEach((s) => s.classList.remove('off'));
       if (!attached) {
-        // PDF নিজে বানানো গেল না → অন্তত chat.json আর media folder-এ, তারপর print dialog
-        try { await saveFiles(folder); } catch { /* */ }
-        progress(`স্বয়ংক্রিয় PDF হয়নি (${(e && e.message) || e})। chat.json আর media গেছে Downloads/${folder}/-এ। Print dialog খুলছে: Destination = "Save as PDF", More settings → Background graphics ✓, তারপর একই folder-এ save করুন।`);
+        progress(`স্বয়ংক্রিয় PDF হয়নি (${(e && e.message) || e})। Print dialog খুলছে: Destination = "Save as PDF", More settings → Background graphics ✓।`);
         setTimeout(() => window.print(), 800);
       } else {
         progress('PDF বানাতে সমস্যা: ' + ((e && e.message) || e));

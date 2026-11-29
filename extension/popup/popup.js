@@ -112,7 +112,7 @@ async function render() {
   $('stop').onclick = () => chrome.runtime.sendMessage({ from: 'popup', type: 'stop', tabId: tab.id });
   $('openViewer').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('viewer/viewer.html') + '?thread=' + encodeURIComponent(thread) });
   $('clear').onclick = async () => {
-    if (!confirm('এই chat-এর জমানো সব message আর media মুছে যাবে। আগে "PDF + সব file download" করে রেখেছেন তো?')) return;
+    if (!confirm('এই chat-এর জমানো সব message আর media মুছে যাবে। আগে PDF download করে রেখেছেন তো?')) return;
     await FBX_DB.clearThread(thread);
     await chrome.storage.session.remove('status:' + tab.id);
     await send('reset');
