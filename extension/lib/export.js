@@ -1,6 +1,15 @@
 // chat.json বানানো — popup (Export) আর viewer (PDF-এর ভেতরে attachment) দুজনেই ব্যবহার করে।
 // ctx = { thread, last } (last = engine-এর শেষ status, captureComplete বোঝার জন্য)
+// E2EE-র decrypt-হওয়ার-আগের লেখা ("<id>##<id><base64><id>##<id>") → aria-label-এর লেখা
+const FBX_CIPHER_RE = /^\d{5,}##\d{5,}[A-Za-z0-9+/=]{16,}\d{5,}##\d{5,}$/;
+function FBX_fixText(m) {
+  if (!m || typeof m.text !== 'string' || !FBX_CIPHER_RE.test(m.text)) return m;
+  const a = /^At .+?, [^,:\n]{1,100}?: ([\s\S]*)$/.exec(m.aria || '');
+  return { ...m, text: a && !FBX_CIPHER_RE.test(a[1]) ? a[1] : null, textWasEncrypted: true };
+}
+
 function FBX_buildExport(meta, messages, mediaMeta, runLog = [], ctx = {}) {
+  messages = messages.map(FBX_fixText);
   const thread = ctx.thread || (meta && meta.thread) || null;
   const last = ctx.last || null;
   const names = (meta && meta.names) || {};

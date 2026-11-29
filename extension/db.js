@@ -47,6 +47,9 @@ const FBX_DB = (() => {
         const old = getR.result;
         if (old) {
           m.firstCapturedAt = old.firstCapturedAt || old.capturedAt;
+          if (old.mediaCapture && !m.mediaCapture) m.mediaCapture = old.mediaCapture;
+          // decrypt-এর আগের লেখা (cipher) দিয়ে ভালো লেখা overwrite নয়
+          if (m.text == null && old.text) m.text = old.text;
           const prev = old.previousTexts || [];
           if (old.text != null && old.text !== m.text && !prev.includes(old.text)) prev.push(old.text);
           if (prev.length) m.previousTexts = prev;

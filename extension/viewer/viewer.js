@@ -47,7 +47,7 @@ async function load() {
     (a.timestampMs ?? 0) - (b.timestampMs ?? 0) ||
     String(a.sortKey?.[0] ?? '').localeCompare(String(b.sortKey?.[0] ?? ''), undefined, { numeric: true }) ||
     String(a.sortKey?.[1] ?? '').localeCompare(String(b.sortKey?.[1] ?? ''), undefined, { numeric: true }));
-  DATA = { meta: meta || { names: {} }, messages, mediaMeta, urls };
+  DATA = { meta: meta || { names: {} }, messages: messages.map(FBX_fixText), mediaMeta, urls };
   render();
   $('progress').textContent = '';
 }

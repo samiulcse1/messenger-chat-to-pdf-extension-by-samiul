@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.5.0';
+  const VERSION = '0.5.1';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -370,6 +370,22 @@
     return 'text';
   }
 
+  // ------------------------------------------------------------ text
+  // E2EE chat-এ (v0.5 run) props.message.text কখনো decrypt হওয়ার আগের লেখা:
+  // "<id>##<id><base64>==<id>##<id>"। তখন screen-এর লেখা (aria-label / row-এর লেখা) নেওয়া।
+  const CIPHER_RE = /^\d{5,}##\d{5,}[A-Za-z0-9+/=]{16,}\d{5,}##\d{5,}$/;
+  function domText(row) {
+    const parts = [...row.querySelectorAll('[dir="auto"]')].map((e) => (e.innerText || '').trim()).filter(Boolean);
+    return parts.length ? parts.join('\n') : null;
+  }
+  function textOf(m, aria, row) {
+    const t = typeof m.text === 'string' ? m.text : null;
+    if (t && !CIPHER_RE.test(t)) return t;
+    if (aria.text != null && !CIPHER_RE.test(aria.text)) return aria.text;
+    if (t && CIPHER_RE.test(t)) { const d = domText(row); if (d && !CIPHER_RE.test(d)) return d; }
+    return t === '' ? '' : (t && CIPHER_RE.test(t) ? null : t);
+  }
+
   // ------------------------------------------------------------ normalize
   function normalize(m, row, thread) {
     const ts = i64(m.timestampMs);
@@ -389,7 +405,7 @@
       senderId,
       senderName: isSelf ? null : (aria.sender || null),
       isSelf,
-      text: typeof m.text === 'string' && m.text !== '' ? m.text : (aria.text ?? (typeof m.text === 'string' ? m.text : null)),
+      text: textOf(m, aria, row),
       isUnsent: !!m.isUnsent,
       unsentTimestampMs: unsentTs || null,
       editCount,
@@ -575,7 +591,7 @@
     }
     // ২) voice: play চাপা
     let voice = null;
-    if (missing.some((a) => a.kind === 'audio') && state.voiceFails < 4) {
+    if (missing.some((a) => a.kind === 'audio') && state.batches >= state.voicePauseUntil) {
       const btn = playButton(row);
       diag.playButton = btn ? (btn.getAttribute('aria-label') || 'yes') : null;
       if (btn) {
@@ -594,7 +610,12 @@
         diag.voiceBlob = voice ? { type: voice.blob && voice.blob.type, size: voice.blob && voice.blob.size } : null;
       }
       state.voiceFails = voice ? 0 : state.voiceFails + 1;
-      if (state.voiceFails >= 4) state.voiceNote = 'voice ধরা যাচ্ছে না, এই run-এ voice বাদ (বাকি সব চলছে)';
+      if (voice) state.voiceNote = '';
+      if (state.voiceFails >= 4) {
+        state.voiceFails = 0;
+        state.voicePauseUntil = state.batches + 5;
+        state.voiceNote = 'voice ধরা যাচ্ছে না, একটু পরে আবার চেষ্টা করবে (বাকি সব চলছে)';
+      }
     }
     return { voice, images, diag };
   }
@@ -641,12 +662,13 @@
     imageFails: 0,
     voiceFails: 0,
     voiceNote: '',
+    voicePauseUntil: 0,
   };
   function resetState() {
     state.seen.clear(); state.names = {}; state.oldestMs = state.newestMs = null; state.batches = 0;
     state.mediaDone = 0; state.missingMedia = 0; state.system = 0; state.health = null;
     mediaSeen.clear(); mediaTries.clear();
-    state.imageFails = 0; state.voiceFails = 0; state.voiceNote = '';
+    state.imageFails = 0; state.voiceFails = 0; state.voiceNote = ''; state.voicePauseUntil = 0; state.voicePauseUntil = 0;
   }
 
   // facebook.com/messages/t/<id>, /messages/e2ee/t/<id>, messenger.com/t/<id>, /e2ee/t/<id>
