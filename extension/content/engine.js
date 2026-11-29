@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.3.0';
+  const VERSION = '0.3.1';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -224,8 +224,9 @@
       return u.href;
     } catch { return href; }
   }
-  // blob: ছবি = সবসময় attachment (avatar/emoji https থেকে আসে); https ছবি শুধু বড় হলে
-  function domMedia(row) {
+  // blob: ছবি = সবসময় attachment। https ছবি = avatar/emoji হতে পারে (v0.3 run: 100x100 avatar, alt = নাম,
+  // screen-এ ~28px) → শুধু screen-এ বড় (>=100px) বা sticker/gif হলে নেওয়া।
+  function domMedia(row, senderName) {
     const media = [];
     const links = [];
     const seen = new Set();
@@ -234,11 +235,19 @@
       const src = im.currentSrc || im.src;
       if (!src || src.startsWith('data:')) continue;
       const r = im.getBoundingClientRect();
-      const big = Math.max(r.width, r.height, im.naturalWidth || 0) >= 60;
-      if (!src.startsWith('blob:') && !big) continue;
       const alt = im.alt || im.getAttribute('aria-label') || null;
+      if (!src.startsWith('blob:')) {
+        const stickerish = /sticker|gif/i.test(alt || '');
+        if (!stickerish && Math.max(r.width, r.height) < 100) continue;
+        if (alt && senderName && alt.trim() === senderName.trim()) continue; // avatar
+        if (im.closest('a[href^="/"]') && !stickerish && Math.max(r.width, r.height) < 160) continue; // profile link-এর ভেতরের ছবি
+      }
       const kind = /sticker/i.test(alt || '') ? 'sticker' : /\.gif(\?|$)|giphy|tenor/i.test(src) ? 'gif' : 'image';
       add({ kind, src, width: im.naturalWidth || Math.round(r.width) || null, height: im.naturalHeight || Math.round(r.height) || null, alt });
+    }
+    for (const im of row.querySelectorAll('image')) {
+      const src = (im.href && im.href.baseVal) || im.getAttribute('href') || im.getAttribute('xlink:href');
+      if (src && src.startsWith('blob:')) add({ kind: 'image', src, width: null, height: null, alt: null });
     }
     for (const v of row.querySelectorAll('video')) {
       add({
@@ -278,8 +287,8 @@
   }
 
   // fiber attachment + DOM media মেলানো (একই ক্রমে)
-  function buildAttachments(row, fd) {
-    const { media, links } = domMedia(row);
+  function buildAttachments(row, fd, senderName) {
+    const { media, links } = domMedia(row, senderName);
     const atts = [];
     const fiberAtts = (fd.atts || []).map(attFromFiber);
     const pool = media.slice();
@@ -388,7 +397,7 @@
       raw: rawOf(m),
       capturedAt: Date.now(),
     };
-    try { rec.attachments = buildAttachments(row, fd); } catch { rec.attachments = []; }
+    try { rec.attachments = buildAttachments(row, fd, aria.sender); } catch { rec.attachments = []; }
     rec.reactions = reactionsOf(fd);
     if (!rec.reactions.length) {
       const labels = domReactionLabels(row);
@@ -501,11 +510,39 @@
     row.scrollIntoView({ block: 'center' });
     const diag = { at: Date.now(), try: tries + 1 };
     // ১) ছবি/ভিডিও: lazy-load হওয়ার জন্য অপেক্ষা
+    const images = [];
     if (missing.some((a) => a.kind !== 'audio') && state.imageFails < 6) {
-      const need = missing.filter((a) => a.kind !== 'audio').length;
-      const ok = await waitFor(() => domMedia(row).media.filter((m) => m.kind !== 'audio').length >= need, 2500, row);
-      state.imageFails = ok ? 0 : state.imageFails + 1;
-      diag.imageLoaded = ok;
+      const want = missing.filter((a) => a.kind !== 'audio');
+      const got = [];
+      // FB আগেই decrypt করে রাখলে: জমা blob-এর মধ্যে ঠিক filesize-এর ছবি
+      for (const a of want) {
+        if (!a.filesize) continue;
+        for (const [url, blob] of blobs) {
+          if (blob.size === a.filesize && /^image\/|^video\//.test(blob.type || '') && !got.some((g) => g.url === url)) { got.push({ url, blob }); break; }
+        }
+      }
+      const l = (url, blob) => { if (/^image\/|^video\//.test(blob.type || '') && blob.size > 1500) got.push({ url, blob }); };
+      blobListeners.add(l);
+      const ok = await waitFor(() => got.length >= want.length ||
+        domMedia(row).media.filter((m) => m.kind !== 'audio' && m.src.startsWith('blob:')).length >= want.length, 3000, row);
+      await sleep(250); // একসঙ্গে আসা blob-গুলোও ধরা
+      blobListeners.delete(l);
+      // filesize মিলিয়ে ভাগ করা (না মিললে ক্রমে)
+      for (const a of want) {
+        if (!got.length) break;
+        let best = 0;
+        if (a.filesize) {
+          let d0 = Infinity;
+          got.forEach((g, i) => { const dd = Math.abs(g.blob.size - a.filesize); if (dd < d0) { d0 = dd; best = i; } });
+        }
+        const g = got.splice(best, 1)[0];
+        images.push({ att: a, url: g.url, blob: g.blob });
+      }
+      const loaded = ok || images.length > 0;
+      state.imageFails = loaded ? 0 : state.imageFails + 1;
+      diag.imageLoaded = loaded;
+      diag.imageBlobs = images.map((x) => ({ type: x.blob.type, size: x.blob.size, want: x.att.filesize || null }));
+      if (!loaded) diag.dom = domShape(row);
     }
     // ২) voice: play চাপা
     let voice = null;
@@ -530,7 +567,25 @@
       state.voiceFails = voice ? 0 : state.voiceFails + 1;
       if (state.voiceFails >= 4) state.voiceNote = 'voice ধরা যাচ্ছে না, এই run-এ voice বাদ (বাকি সব চলছে)';
     }
-    return { voice, diag };
+    return { voice, images, diag };
+  }
+
+  // ছবি না পেলে row-এর গঠনের ছোট নমুনা (লেখা ছাড়া) — পরের fix-এর জন্য
+  function domShape(row) {
+    const out = [];
+    const walk = (el, d) => {
+      if (out.length > 60 || d > 9) return;
+      const r = el.getBoundingClientRect();
+      if (r.width >= 60 && r.height >= 60) {
+        const st = el.getAttribute('style') || '';
+        out.push(`${d}:${el.tagName.toLowerCase()}${el.getAttribute('role') ? '[' + el.getAttribute('role') + ']' : ''} ${Math.round(r.width)}x${Math.round(r.height)}` +
+          (/background-image/.test(st) ? ' bg' : '') + (el.tagName === 'IMG' ? ' src=' + String(el.currentSrc || el.src).split(':')[0] : '') +
+          (el.tagName === 'CANVAS' ? ' canvas' : ''));
+      }
+      for (const c of el.children) walk(c, d + 1);
+    };
+    walk(row, 0);
+    return out;
   }
 
   // ------------------------------------------------------------ state
@@ -657,6 +712,10 @@
       const m = messageOf(row);
       if (!m) continue;
       const fresh = normalize(m, row, state.thread);
+      for (const im of r.images || []) {
+        const a = fresh.attachments.find((x) => x.kind !== 'audio' && MEDIA_KINDS.includes(x.kind) && !x.src && (!im.att.fbid || x.fbid === im.att.fbid));
+        if (a) { a.src = im.url; a._blob = im.blob; }
+      }
       if (r.voice) {
         const a = fresh.attachments.find((x) => x.kind === 'audio' && !x.src);
         if (a) { a.src = r.voice.url; a._blob = r.voice.blob || null; }
