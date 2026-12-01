@@ -85,9 +85,13 @@ function FBX_normalizeSettings(raw) {
   return { settings: out, changed, issues };
 }
 
+let FBX_settingsIssues = []; // শেষবার পড়ার সময় কী কী ঠিক করতে হয়েছিল (⚙ panel-এ দেখানো)
+// run-এর setting (ভাষা/থিম বাদে) — "default-এ ফেরান" শুধু এগুলো বদলায়
+const FBX_RUN_KEYS = ['fetchPhotos', 'fetchVoice', 'guard', 'speed'];
 async function FBX_getSettings() {
   const raw = (await chrome.storage.local.get('settings')).settings;
-  const { settings, changed } = FBX_normalizeSettings(raw);
+  const { settings, changed, issues } = FBX_normalizeSettings(raw);
+  if (issues.length) FBX_settingsIssues = issues;
   if (changed) await chrome.storage.local.set({ settings });
   return settings;
 }

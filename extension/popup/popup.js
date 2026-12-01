@@ -230,6 +230,23 @@ function setBusy(kind) {
   await FBX_loadLang();
   const theme = await FBX_loadTheme();
   FBX_applyI18n();
+  // ⚙ panel: settings যাচাইয়ের ফল + run setting default-এ ফেরানো (ভাষা/থিম/তারিখ সীমা থাকে)
+  const showCheck = () => {
+    const iss = FBX_settingsIssues;
+    $('setCheck').textContent = iss.length ? t('set_fixed', { n: iss.length }) : t('set_ok');
+    $('setCheck').title = iss.join('\n');
+    $('setCheck').classList.toggle('fixed', iss.length > 0);
+  };
+  await FBX_getSettings(); showCheck();
+  $('resetRun').onclick = async () => {
+    const d = FBX_defaultSettings(), patch = {};
+    for (const k of FBX_RUN_KEYS) patch[k] = d[k];
+    saved = await FBX_patchSettings(patch);
+    for (const id of RUN_OPTS) $(id).checked = saved[id];
+    FBX_settingsIssues = []; showCheck();
+    $('setCheck').textContent = t('set_done');
+    render();
+  };
   // ⚙ settings panel (থিম)
   const markTheme = (th) => document.querySelectorAll('[data-theme-pick]').forEach((b) => b.classList.toggle('on', b.dataset.themePick === th));
   markTheme(theme);
