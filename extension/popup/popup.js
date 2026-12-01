@@ -20,6 +20,30 @@ function dur(ms) {
   return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
 }
 
+// অগ্রগতি অনুমান (খাঁটি function, test করা যায়)।
+// তারিখ সীমা থাকলে: শেষ লক্ষ্য জানা → সময়ের হিসাবে % = (newest − oldest) / (newest − until)।
+//   ETA = এ পর্যন্ত লাগা সময় × (বাকি সময়-ব্যাপ্তি / পার হওয়া ব্যাপ্তি) — অর্থাৎ ধরে নেওয়া হয় পুরোনো দিকেও
+//   একই হারে message আছে (মোটামুটি; ঘন আলাপের সময় একটু বেশি লাগতে পারে)। শুরুর ৩ মিনিট বা ২% এর কম হলে ETA নয় (অনিশ্চিত)।
+// সীমা না থাকলে: মোট জানা নেই → শুধু হার (message/মিনিট, engine-এর EWMA)।
+function estimate(s, untilMs, now) {
+  if (!s || s.status !== 'running' || s.resuming) return null;
+  const o = Date.parse(s.oldest), n = Date.parse(s.newest);
+  const rate = s.pace && s.pace.rate ? s.pace.rate : null;
+  const elapsed = s.startedAt ? now - s.startedAt : 0;
+  if (untilMs && o && n && n > untilMs) {
+    const pct = Math.max(0, Math.min(1, (n - o) / (n - untilMs)));
+    let etaMs = null;
+    if (pct >= 0.02 && pct < 1 && elapsed > 180000) etaMs = elapsed * (1 - pct) / pct;
+    return { pct, etaMs, rate };
+  }
+  return rate ? { pct: null, etaMs: null, rate } : null;
+}
+function humanDur(ms) {
+  const m = Math.round(ms / 60000);
+  if (m < 1) return t('eta_lt1');
+  return m < 60 ? t('eta_min', { m }) : t('eta_hr', { h: Math.floor(m / 60), m: m % 60 });
+}
+
 // যে বার্তায় page reload করলে সমাধান হয়, সেখানে পাশেই "Reload this page"
 const NEEDS_RELOAD = new Set(['w_injected', 'w_cantRun', 'w_startFail']);
 function warn(key, vars) {
@@ -65,6 +89,18 @@ async function render() {
   $('batches').textContent = mine ? s.batches : 0;
   $('oldest').textContent = fmt(mine && s.oldest);
   $('newest').textContent = fmt(mine && s.newest);
+  const untilD = saved && saved.untilByChat && saved.untilByChat[thread];
+  const est = mine ? estimate(s, untilD ? Date.parse(untilD + 'T00:00:00') : null, Date.now()) : null;
+  $('eta').hidden = !est;
+  if (est) {
+    const parts = [];
+    if (est.pct != null) parts.push(Math.floor(est.pct * 100) + '%');
+    if (est.etaMs != null) parts.push(t('eta_left', { d: humanDur(est.etaMs) }));
+    if (est.rate) parts.push(t('eta_rate', { n: est.rate.toLocaleString() }));
+    $('eta').textContent = parts.join(' · ');
+    $('bar').hidden = est.pct == null;
+    if (est.pct != null) $('bar').firstElementChild.style.width = (est.pct * 100).toFixed(1) + '%';
+  } else $('bar').hidden = true;
   $('elapsed').textContent = mine && s.startedAt ? dur((running ? Date.now() : s.at) - s.startedAt) : '–';
   $('note').textContent = mine ? FBX_note(s.note) : '';
   $('missing').textContent = mine ? (s.missingMedia || 0) : 0;
@@ -90,6 +126,7 @@ async function render() {
     else if (!running && saved) $(id).checked = saved[id];
   }
   $('optLock').hidden = !running;
+  document.querySelector('.stats').classList.toggle('run', running);
   document.querySelector('.side').classList.toggle('locked', running); // চলার সময় ব্যাখ্যা লুকানো (জায়গা বাঁচে, scroll নয়)
   const sp = (runArgs && runArgs.pace && runArgs.pace.speed) || (saved && saved.speed) || 'balanced';
   for (const b of document.querySelectorAll('[data-speed]')) { b.classList.toggle('on', b.dataset.speed === sp); b.disabled = running || !!busy; }
