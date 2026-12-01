@@ -77,6 +77,10 @@ async function renderNow() {
   const s = (await chrome.storage.session.get(key))[key];
   const mine = s && s.thread === thread;
   const stored = thread ? await FBX_DB.count(thread) : 0;
+  // Free: PDF-এ শুধু নতুন FBX_FREE_LIMIT-টা — জমা তার বেশি হলে বোতামের নিচে জানানো
+  const showFree = !FBX_licActive(premium) && stored > FBX_FREE_LIMIT;
+  $('freeNote').hidden = !showFree;
+  if (showFree) $('freeNote').textContent = t('pr_note', { n: FBX_FREE_LIMIT, total: stored.toLocaleString() });
   const running = mine && s.status === 'running';
   const st = mine ? s.status : thread ? 'idle' : 'nochat'; // chat না খুললে 'Ready' নয়
   $('status').textContent = t('st_' + st) || st;
@@ -217,6 +221,20 @@ function recommendSpeed(logs, current) {
 }
 let rec = null, recKey = '';
 
+// ---- Premium (lib/license.js): ⚙ panel-এ অবস্থা, key চালু/সরানো, কেনার link
+let premium = null;
+function renderPremium() {
+  const on = FBX_licActive(premium);
+  $('premState').textContent = on ? t('pr_on', { who: premium.n || '', x: premium.x || '∞' })
+    : premium ? t('pr_expired', { x: premium.x }) : t('pr_free', { n: FBX_FREE_LIMIT });
+  $('premState').classList.toggle('on', on);
+  $('premState').classList.toggle('exp', !!premium && !on);
+  $('premForm').hidden = on;
+  $('premBuy').hidden = on;
+  $('premRemove').hidden = !premium;
+  $('premPlans').hidden = on;
+}
+
 // ---- Start-এর আগে cross-check (preflight)
 // block = শুরু করলে কিছুই হবে না বা ক্ষতি → শুরু নয়; warns = ঝুঁকি → একবার দেখিয়ে, আবার Start চাপলে তবু শুরু।
 //  P2 আগের run FB block-এ থেমেছে আর গতি নিরাপদ নয় → নিরাপদ বাছার পরামর্শ
@@ -280,6 +298,19 @@ function setBusy(kind) {
     $('setCheck').classList.toggle('fixed', iss.length > 0);
   };
   await FBX_getSettings(); showCheck();
+  premium = await FBX_getLicense();
+  $('premBuy').href = FBX_BUY_URL;
+  renderPremium();
+  const premGo = async () => {
+    const p = await FBX_setLicense($('premKey').value);
+    $('premMsg').textContent = !p ? t('pr_bad') : p.expired ? t('pr_expired', { x: p.x }) : t('pr_ok');
+    $('premMsg').className = 'prem-msg ' + (p && p.ok ? 'ok' : 'bad');
+    if (p && p.ok) { premium = await FBX_getLicense(); $('premKey').value = ''; renderPremium(); render(); }
+  };
+  $('premGo').onclick = premGo;
+  $('premKey').onkeydown = (e) => { if (e.key === 'Enter') premGo(); };
+  $('premRemove').onclick = async () => { await FBX_clearLicense(); premium = null; $('premMsg').textContent = ''; renderPremium(); render(); };
+  $('freeNote').onclick = (e) => { e.stopPropagation(); $('panel').hidden = false; $('gear').classList.add('on'); $('premKey').focus(); };
   $('resetRun').onclick = async () => {
     const d = FBX_defaultSettings(), patch = {};
     for (const k of FBX_RUN_KEYS) patch[k] = d[k];
@@ -296,7 +327,7 @@ function setBusy(kind) {
   document.addEventListener('click', (e) => { if (!$('panel').hidden && !$('panel').contains(e.target)) { $('panel').hidden = true; $('gear').classList.remove('on'); } });
   document.querySelectorAll('[data-theme-pick]').forEach((b) => { b.onclick = async () => { await FBX_setTheme(b.dataset.themePick); markTheme(b.dataset.themePick); }; });
   for (const b of document.querySelectorAll('.lang button')) {
-    b.onclick = async () => { await FBX_setLang(b.dataset.lang); FBX_applyI18n(); if (warnKey) warn(warnKey, warnVars); pfRender(); render(); };
+    b.onclick = async () => { await FBX_setLang(b.dataset.lang); FBX_applyI18n(); if (warnKey) warn(warnKey, warnVars); pfRender(); renderPremium(); render(); };
   }
 
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

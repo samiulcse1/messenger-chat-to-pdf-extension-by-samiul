@@ -24,6 +24,13 @@
     </div>
     <div id="panel" class="panel" hidden>
       <div class="panel-title" data-i18n="set_title"></div>
+      <div class="panel-label" data-i18n="pr_title"></div>
+      <div class="prem">
+        <div id="premState" class="prem-state"></div>
+        <div id="premPlans" class="prem-plans" data-i18n="pr_plans"></div>
+        <div id="premForm" class="prem-form"><input id="premKey" type="text" spellcheck="false" autocomplete="off" data-i18n-ph="pr_key_ph"><button id="premGo" class="mini" data-i18n="pr_activate"></button></div>
+        <div class="prem-row"><a id="premBuy" class="prem-buy" target="_blank" rel="noopener" data-i18n="pr_buy"></a><button id="premRemove" class="mini" data-i18n="pr_remove" hidden></button><span id="premMsg" class="prem-msg"></span></div>
+      </div>
       <div class="panel-label" data-i18n="set_theme"></div>
       <div class="themes">
         <button class="th" data-theme-pick="midnight"><i style="background:linear-gradient(135deg,#172a5c,#3159b3)"><b style="background:#e5c070"></b></i><span data-i18n="th_midnight"></span></button>
@@ -92,6 +99,7 @@
         <button id="stop" class="btn stop" data-i18n="b_stop">Stop</button>
       </div>
       <button id="openViewer" class="btn pdf full" data-i18n="b_viewer"></button>
+      <button id="freeNote" class="free-note" hidden></button>
       <button id="clear" class="link-danger" data-i18n="b_clear"></button>
     </section>
   </div>
@@ -105,6 +113,7 @@
   <script src="../db.js"></script>
   <script src="../lib/settings.js"></script>
   <script src="../lib/i18n.js"></script>
+  <script src="../lib/license.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

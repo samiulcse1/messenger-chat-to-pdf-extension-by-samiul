@@ -54,7 +54,11 @@ async function load() {
     (a.timestampMs ?? 0) - (b.timestampMs ?? 0) ||
     String(a.sortKey?.[0] ?? '').localeCompare(String(b.sortKey?.[0] ?? ''), undefined, { numeric: true }) ||
     String(a.sortKey?.[1] ?? '').localeCompare(String(b.sortKey?.[1] ?? ''), undefined, { numeric: true }));
-  DATA = { meta: meta || { names: {} }, messages: FBX_fixAll(messages), mediaMeta, urls };
+  // Free: সবচেয়ে নতুন FBX_FREE_LIMIT-টা (viewer, PDF, PDF-এর chat.json, voice/video সব এখান থেকেই নেয়)
+  const all = FBX_fixAll(messages);
+  const lic = await FBX_getLicense();
+  const limited = !FBX_licActive(lic) && all.length > FBX_FREE_LIMIT;
+  DATA = { meta: meta || { names: {} }, messages: limited ? all.slice(-FBX_FREE_LIMIT) : all, mediaMeta, urls, total: all.length, limited, lic };
   render();
   $('progress').textContent = '';
 }
@@ -157,6 +161,7 @@ function render() {
       <div class="cv-line"><i>${esc(t('c_days', { n: days.toLocaleString() }))}</i></div>
       <div><span>${esc(t('c_to'))}</span><b>${esc(dOnly(last && last.timestampMs))}</b></div>
     </div>
+    ${DATA.limited ? `<div class="cv-free">${esc(t('pr_cover', { n: messages.length.toLocaleString(), total: DATA.total.toLocaleString() }))}</div>` : ''}
     ${missing ? `<div class="cv-note">${esc(t('c_missing'))}: ${missing} · <a class="anc" href="#missing-media">↓</a></div>` : ''}
     <div class="cv-foot">${esc(t('c_made', { time: fullTime(Date.now()), v: chrome.runtime.getManifest().version }))}<br>${esc(t('c_search'))}</div>
   </section>`);
@@ -231,8 +236,31 @@ function render() {
     OUTLINE.push({ level: 1, title: `${t('m_missingTitle')} (${missingList.length})`, id: 'missing-media' });
   }
   chunks.push(out.join(''));
-  $('chat').innerHTML = chunks.map((h, k) => `<section class="chunk" data-k="${k}">${h}</section>`).join('');
+  $('chat').innerHTML = freeBarHtml() + chunks.map((h, k) => `<section class="chunk" data-k="${k}">${h}</section>`).join('');
+  bindFreeBar();
   applyOpts();
+}
+
+// Free সংস্করণে উপরে বার্তা: কতগুলো দেখাচ্ছে + Premium নেওয়া + key দিয়ে চালু করা (print-এ আসে না)
+function freeBarHtml() {
+  if (!DATA.limited) return '';
+  return `<div id="freeBar" class="free-bar no-print">
+    <div class="fb-text"><b>${esc(t('pr_bar', { n: DATA.messages.length.toLocaleString(), total: DATA.total.toLocaleString() }))}</b><span>${esc(DATA.lic && DATA.lic.expired ? t('pr_expired', { x: DATA.lic.x }) : t('pr_bar2'))}</span><span class="fb-plans">${esc(t('pr_plans'))}</span></div>
+    <a class="fb-buy" href="${FBX_BUY_URL}" target="_blank" rel="noopener">${esc(t('pr_buy'))}</a>
+    <div class="fb-key"><input id="licKey" type="text" spellcheck="false" autocomplete="off" placeholder="${esc(t('pr_key_ph'))}"><button id="licGo">${esc(t('pr_activate'))}</button></div>
+    <div id="licMsg" class="fb-msg"></div>
+  </div>`;
+}
+function bindFreeBar() {
+  if (!$('licGo')) return;
+  const go = async () => {
+    const p = await FBX_setLicense($('licKey').value);
+    $('licMsg').textContent = !p ? t('pr_bad') : p.expired ? t('pr_expired', { x: p.x }) : t('pr_ok_until', { x: p.x || '∞' });
+    $('licMsg').className = 'fb-msg ' + (p && p.ok ? 'ok' : 'bad');
+    if (p && p.ok) setTimeout(() => location.reload(), 900);
+  };
+  $('licGo').onclick = go;
+  $('licKey').onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 
 function applyOpts() {
