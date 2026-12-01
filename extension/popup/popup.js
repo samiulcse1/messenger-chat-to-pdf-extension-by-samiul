@@ -170,6 +170,19 @@ async function render() {
   const offClash = offNow && $('resume').checked && !running;
   if (offClash) $('resumeSub').textContent = t('o_off_resume');
   $('resumeSub').classList.toggle('off-hint', !!offClash);
+  // Start-এর আগে এক লাইনে: এই run আসলে কী করবে (সব setting মিলিয়ে)
+  $('plan').hidden = running || !thread;
+  if (!running && thread) {
+    const until2 = (saved && saved.untilByChat && saved.untilByChat[thread]) || '';
+    const yes = (b) => (b ? '✓' : '✗');
+    $('plan').textContent = [
+      $('resume').checked ? t('pl_resume') : t('pl_new'),
+      `${t('c_photos')} ${yes($('fetchPhotos').checked)}`, `${t('c_voice')} ${yes($('fetchVoice').checked)}`,
+      t('sp_' + ((saved && saved.speed) || 'balanced')),
+      until2 ? t('pl_until', { date: until2 }) : t('pl_all'),
+      `${t('pl_guard')} ${yes($('guard').checked)}`,
+    ].join(' · ');
+  }
   $('openViewer').disabled = !thread || stored === 0;
   $('clear').disabled = !thread || running || stored === 0;
   if (thread) {
