@@ -1,70 +1,75 @@
 /* থিম — শুধু রঙের variable। popup, viewer আর PDF সবাই এগুলো ব্যবহার করে।
-   নীতি (v0.11): নরম ও মার্জিত — কম saturation, প্রতিটা থিমে একটাই শান্ত মূল রঙ (header, Start, নিজের bubble)
-   আর একটা মিলানো হালকা accent; background উষ্ণ off-white; status রঙ (ঠিক/সতর্ক/সমস্যা) সব থিমে একই নরম সুর।
+   নীতি (v0.12, premium): হালকা-গভীর সমৃদ্ধ রঙ। background-এ থিমের আভা (সাদা নয়), header গাঢ় gradient,
+   বোতাম ভরাট (Start = মূল রঙ, PDF = accent), লেখাও থিমের রঙে (কালো নয়: গাঢ় রঙিন ink, রঙিন label/সংখ্যা)।
    নতুন থিম: একটা [data-theme="…"] block + lib/settings.js-এর তালিকা + i18n-এ নাম + popup-এর swatch। */
 :root {
-  --ok: #4f7a62; --ok-tint: #e9f2ec;
-  --warn: #93702f; --warn-tint: #f8f2e4; --warn-line: #e9dbb8;
-  --bad: #a3524f; --bad-tint: #f8eeec; --bad-line: #ecd4d0;
-  --shadow: rgba(38, 36, 44, .06); --shadow-2: rgba(38, 36, 44, .10);
+  --ok: #2f7d5b; --ok-tint: #e3f3ea;
+  --warn: #9a6a14; --warn-tint: #fcf2dc; --warn-line: #efd8a6;
+  --bad: #b23a48; --bad-tint: #fbe9ec; --bad-line: #f1c7ce;
   --on-primary: #ffffff;
 }
-/* ১. Pearl Navy (default) — ধূসর-নীল + champagne */
+/* ১. Royal Navy (default) — গভীর নীল + সোনালি */
 :root, [data-theme="midnight"] {
-  --page-bg: #f5f3ee; --surface: #ffffff; --surface-2: #f8f7f3; --them: #eeece6; --line: #e7e3da; --sw-off: #d6d2c8;
-  --ink: #23262e; --muted: #6e6f76;
-  --grad: linear-gradient(135deg, #3b4a63 0%, #55667f 100%);
-  --primary: #3e4f6b; --primary-2: #55667f; --primary-tint: #eef0f4;
-  --accent: #b79b6c; --accent-2: #dccaa6; --accent-deep: #9c8257; --accent-ink: #75603c;
-  --accent-tint: #f6f1e7; --accent-line: #e9dfcb; --on-accent: #2b2418;
+  --page-bg: #e3e9f5; --surface: #ffffff; --surface-2: #eef2fa; --them: #e1e8f5; --line: #d3dcee; --sw-off: #bfcae1;
+  --ink: #1b2b52; --muted: #56688f; --label: #3d5a99;
+  --grad: linear-gradient(135deg, #172a5c 0%, #24448f 60%, #3159b3 100%);
+  --primary: #24448f; --primary-2: #3a62bf; --primary-tint: #e6edfb;
+  --accent: #c99a3f; --accent-2: #e5c070; --accent-deep: #a87a26; --accent-ink: #7a5612;
+  --accent-tint: #fbf3e2; --accent-line: #ecd7a8; --on-accent: #2a1c03;
+  --shadow: rgba(23, 42, 92, .08); --shadow-2: rgba(23, 42, 92, .18);
 }
-/* ২. Sage — শান্ত ঋষি-সবুজ + বালি */
+/* ২. Emerald — গভীর পান্না সবুজ + সোনালি */
 [data-theme="emerald"] {
-  --page-bg: #f2f4f0; --surface: #ffffff; --surface-2: #f6f8f4; --them: #e9eee7; --line: #dfe5dc; --sw-off: #cdd5ca;
-  --ink: #222a25; --muted: #67716a;
-  --grad: linear-gradient(135deg, #4b6656 0%, #67816f 100%);
-  --primary: #4f6b5b; --primary-2: #67816f; --primary-tint: #edf2ee;
-  --accent: #b49c74; --accent-2: #d8c8a6; --accent-deep: #977f58; --accent-ink: #6f5c3b;
-  --accent-tint: #f5f0e6; --accent-line: #e6dcc7; --on-accent: #2a2418;
+  --page-bg: #dfeee7; --surface: #ffffff; --surface-2: #ecf6f1; --them: #dcebe3; --line: #cbe0d5; --sw-off: #b5cec1;
+  --ink: #12382b; --muted: #4a6d5f; --label: #1f7a5d;
+  --grad: linear-gradient(135deg, #0b3d30 0%, #136650 60%, #1d8566 100%);
+  --primary: #146a51; --primary-2: #20896b; --primary-tint: #e2f3eb;
+  --accent: #c8a050; --accent-2: #e2c47f; --accent-deep: #a6802f; --accent-ink: #77591a;
+  --accent-tint: #faf3e1; --accent-line: #ebdab0; --on-accent: #2a1d05;
+  --shadow: rgba(11, 61, 48, .08); --shadow-2: rgba(11, 61, 48, .18);
 }
-/* ৩. Mist — কুয়াশা-ধূসর + powder blue */
+/* ৩. Ocean Slate — গভীর সমুদ্র-নীলাভ সবুজ + coral */
 [data-theme="graphite"] {
-  --page-bg: #f1f3f5; --surface: #ffffff; --surface-2: #f6f7f9; --them: #e9ecf0; --line: #dfe3e8; --sw-off: #ccd2da;
-  --ink: #22262c; --muted: #697079;
-  --grad: linear-gradient(135deg, #4a5563 0%, #66717f 100%);
-  --primary: #4f5a69; --primary-2: #67727f; --primary-tint: #eef0f3;
-  --accent: #8fa3b8; --accent-2: #c5d2df; --accent-deep: #6f849a; --accent-ink: #4d6074;
-  --accent-tint: #eef3f7; --accent-line: #d7e0e9; --on-accent: #1e2833;
+  --page-bg: #deecef; --surface: #ffffff; --surface-2: #ebf5f7; --them: #dae9ed; --line: #c9dfe4; --sw-off: #b3ccd3;
+  --ink: #123540; --muted: #4a6b75; --label: #1d7183;
+  --grad: linear-gradient(135deg, #0f3542 0%, #185a6c 60%, #22788b 100%);
+  --primary: #1a5f71; --primary-2: #268093; --primary-tint: #e0f0f4;
+  --accent: #e08a5b; --accent-2: #f2ad86; --accent-deep: #c26c3d; --accent-ink: #8a4520;
+  --accent-tint: #fdeee6; --accent-line: #f3d1bd; --on-accent: #2e1407;
+  --shadow: rgba(15, 53, 66, .08); --shadow-2: rgba(15, 53, 66, .18);
 }
-/* ৪. Dusty Rose — মলিন গোলাপি + rose gold */
+/* ৪. Royal Wine — গভীর burgundy + champagne */
 [data-theme="royal"] {
-  --page-bg: #f7f2f1; --surface: #ffffff; --surface-2: #faf6f5; --them: #f0e8e7; --line: #e9dedc; --sw-off: #d9cbc9;
-  --ink: #2c2426; --muted: #76696b;
-  --grad: linear-gradient(135deg, #7a5560 0%, #96717b 100%);
-  --primary: #7d5964; --primary-2: #93707a; --primary-tint: #f5eef0;
-  --accent: #c2a07f; --accent-2: #e0c9b3; --accent-deep: #a5835f; --accent-ink: #7a5d40;
-  --accent-tint: #f8f1ea; --accent-line: #ecdfd1; --on-accent: #2c2116;
+  --page-bg: #f2e3e8; --surface: #ffffff; --surface-2: #faeff3; --them: #efdde4; --line: #e6ccd6; --sw-off: #d6b5c1;
+  --ink: #3b1526; --muted: #7a5263; --label: #9a2f55;
+  --grad: linear-gradient(135deg, #4a1227 0%, #742341 60%, #93325a 100%);
+  --primary: #7d2444; --primary-2: #a0375d; --primary-tint: #f8e6ed;
+  --accent: #c9a063; --accent-2: #e3c592; --accent-deep: #a8803f; --accent-ink: #79581f;
+  --accent-tint: #fbf3e5; --accent-line: #ecdabb; --on-accent: #2b1d07;
+  --shadow: rgba(74, 18, 39, .08); --shadow-2: rgba(74, 18, 39, .18);
 }
-/* ৫. Warm Taupe — উষ্ণ ধূসর-বাদামি + ক্রিম */
+/* ৫. Espresso — গভীর কফি-বাদামি + তামা */
 [data-theme="taupe"] {
-  --page-bg: #f5f2ed; --surface: #ffffff; --surface-2: #f9f7f3; --them: #eee9e2; --line: #e5dfd5; --sw-off: #d4ccc0;
-  --ink: #2a2622; --muted: #736b63;
-  --grad: linear-gradient(135deg, #645a51 0%, #82766b 100%);
-  --primary: #685d54; --primary-2: #81756b; --primary-tint: #f2efeb;
-  --accent: #b8a07a; --accent-2: #dccdb0; --accent-deep: #9a835e; --accent-ink: #705e3f;
-  --accent-tint: #f6f1e8; --accent-line: #e8ddca; --on-accent: #2a2318;
+  --page-bg: #efe5db; --surface: #ffffff; --surface-2: #f8f0e8; --them: #ecdfd2; --line: #e1cfbe; --sw-off: #cfb8a3;
+  --ink: #36231a; --muted: #775d4b; --label: #95572f;
+  --grad: linear-gradient(135deg, #34221a 0%, #5a3b2b 60%, #7a4f37 100%);
+  --primary: #7a4e33; --primary-2: #9c6945; --primary-tint: #f6eae0;
+  --accent: #c98b4f; --accent-2: #e4ae79; --accent-deep: #a86b33; --accent-ink: #7a4a1d;
+  --accent-tint: #fbefe3; --accent-line: #efd3b6; --on-accent: #2d1806;
+  --shadow: rgba(52, 34, 26, .08); --shadow-2: rgba(52, 34, 26, .18);
 }
-/* ৬. Soft Iris — নরম বেগুনি-ধূসর + হালকা সোনালি */
+/* ৬. Amethyst — গভীর বেগুনি + সোনালি */
 [data-theme="iris"] {
-  --page-bg: #f3f2f7; --surface: #ffffff; --surface-2: #f8f7fb; --them: #ebe9f2; --line: #e2dfeb; --sw-off: #d0ccdc;
-  --ink: #26242e; --muted: #6d6a78;
-  --grad: linear-gradient(135deg, #565273 0%, #736f90 100%);
-  --primary: #5a5679; --primary-2: #726e90; --primary-tint: #efeef5;
-  --accent: #b8a37d; --accent-2: #dccfb1; --accent-deep: #9a865f; --accent-ink: #715f3f;
-  --accent-tint: #f6f2e8; --accent-line: #e8dfcc; --on-accent: #2a2418;
+  --page-bg: #e9e3f4; --surface: #ffffff; --surface-2: #f4effb; --them: #e6def3; --line: #d8cdea; --sw-off: #c3b5db;
+  --ink: #2a1c4d; --muted: #645790; --label: #6a48c0;
+  --grad: linear-gradient(135deg, #2e2061 0%, #4b3494 60%, #6447b5 100%);
+  --primary: #5236a0; --primary-2: #6d4fc2; --primary-tint: #eee7fb;
+  --accent: #d4a35a; --accent-2: #eac78e; --accent-deep: #b0823a; --accent-ink: #7b5a1e;
+  --accent-tint: #fbf3e4; --accent-line: #eedbba; --on-accent: #2b1c06;
+  --shadow: rgba(46, 32, 97, .08); --shadow-2: rgba(46, 32, 97, .18);
 }
 
-/* PDF/print: পড়ার সুবিধায় page সাদা, লেখা গাঢ় (থিমের রঙ থাকে) */
+/* PDF/print: পড়ার সুবিধায় page সাদা (থিমের রঙ লেখা/bubble-এ থাকে) */
 @media print {
   :root, [data-theme] { --page-bg: #ffffff; --surface: #ffffff; --surface-2: #f6f6f9; }
 }

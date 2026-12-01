@@ -20,11 +20,11 @@ html, body { margin: 0; background: var(--page-bg); color: var(--ink); font: 14p
 .sw { appearance: none; -webkit-appearance: none; flex: none; width: 30px; height: 17px; margin: 0; border-radius: 999px; background: rgba(255,255,255,.35); position: relative; cursor: pointer; transition: background .2s; }
 .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
 .sw:checked { background: rgba(255,255,255,.95); }
-.sw:checked::after { transform: translateX(13px); background: var(--primary); }
+.sw:checked::after { transform: translateX(13px); background: var(--accent-deep); }
 .lang { display: flex; background: rgba(255,255,255,.18); border-radius: 999px; padding: 2px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
 .lang button { border: 0; background: transparent; color: #fff; font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 999px; cursor: pointer; }
-.lang button.on { background: rgba(255,255,255,.92); color: var(--primary); font-weight: 600; }
-.btn-pdf { border: 0; border-radius: 999px; padding: 8px 18px; font: inherit; font-weight: 700; cursor: pointer; color: var(--primary); background: rgba(255,255,255,.94);
+.lang button.on { background: var(--accent-2); color: var(--on-accent); font-weight: 700; }
+.btn-pdf { border: 0; border-radius: 999px; padding: 8px 18px; font: inherit; font-weight: 700; cursor: pointer; color: var(--on-accent); background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: 0 4px 16px rgba(0,0,0,.15); transition: transform .08s, box-shadow .15s; }
 .btn-pdf:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(0,0,0,.22); }
 .btn-pdf:active:not(:disabled) { transform: translateY(1px); }
@@ -45,7 +45,7 @@ main { max-width: 880px; margin: 0 auto; padding: 8px 22px 70px; }
 .cv-avs { display: flex; margin-bottom: 18px; position: relative; z-index: 1; }
 .cv-av { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,.9); margin-right: -12px; background: rgba(255,255,255,.25);
   display: grid; place-items: center; font-weight: 800; font-size: 20px; color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.18); }
-.cv-av.me { background: var(--accent-tint); color: var(--accent-ink); }
+.cv-av.me { background: var(--accent-2); color: var(--on-accent); }
 .cv-kicker { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .9; position: relative; z-index: 1; }
 .cover h1 { font-size: 34px; line-height: 1.15; margin: 6px 0 12px; letter-spacing: -.2px; position: relative; z-index: 1; }
 .cv-people { display: flex; flex-wrap: wrap; gap: 8px; position: relative; z-index: 1; }
@@ -56,7 +56,7 @@ main { max-width: 880px; margin: 0 auto; padding: 8px 22px 70px; }
 .cv-tile b { font-size: 26px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
 .cv-tile span { font-size: 12.5px; font-weight: 600; opacity: .8; }
 .cv-tile.t1 { background: var(--primary-tint); color: var(--primary); } .cv-tile.t2 { background: var(--accent-tint); color: var(--accent-ink); }
-.cv-tile.t3 { background: var(--surface-2); color: var(--ink); } .cv-tile.t4 { background: var(--them); color: var(--muted); }
+.cv-tile.t3 { background: var(--primary-tint); color: var(--label); } .cv-tile.t4 { background: var(--accent-tint); color: var(--accent-deep); }
 .cv-period { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 18px 32px 8px; }
 .cv-period span { display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .cv-period b { font-size: 16px; }
@@ -70,6 +70,8 @@ main { max-width: 880px; margin: 0 auto; padding: 8px 22px 70px; }
 h2.month { font-size: 19px; margin: 34px 0 6px; padding: 0 0 6px; border-bottom: 2px solid transparent;
   border-image: var(--grad) 1; }
 h2.month a { color: var(--primary); }
+.bubble { color: var(--ink); }
+.meta { color: var(--muted); }
 h3.day { text-align: center; margin: 20px 0 10px; }
 h3.day a { display: inline-block; font-size: 11.5px; font-weight: 600; color: var(--primary); background: var(--accent-tint); padding: 3px 12px; border-radius: 999px; }
 
