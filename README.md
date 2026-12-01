@@ -2,7 +2,7 @@
 
 A Chrome extension (Manifest V3) that exports an entire Facebook Messenger conversation, including text, photos, stickers, emoji, voice notes, videos, replies, reactions and exact timestamps, into **one** searchable, Messenger-styled PDF.
 
-> **Status:** 🚧 Beta (v0.10). All planned features are built. Capture and media have been verified on live chats (including end-to-end encrypted ones); the reload guard and the full PDF pipeline still need a long real-world run.
+> **Status:** 🚧 Beta (v0.10.2). All planned features are built. Capture and media have been verified on live chats (including end-to-end encrypted ones); the reload guard and the full PDF pipeline still need a long real-world run.
 
 ---
 
@@ -88,14 +88,15 @@ Settings in the popup:
 | Collect photos | on | Keeps every photo in the PDF |
 | Collect voice messages | off | Optional; plays each voice note silently to save it, so runs are slower |
 | Reload protection | on | Keeps going even if Facebook reloads the page; shows whether protection is really active |
-| Speed | Balanced | Safe / Balanced / Fast pause between batches (0.6–1.2 s, 0.2–0.5 s, 0.06–0.18 s), adjusted automatically while running |
-| Back to date | whole chat | Per chat: the run ends when it reaches this day |
+| Speed (in ⚙) | Balanced | Safe / Balanced / Fast pause between batches (0.6–1.2 s, 0.2–0.5 s, 0.06–0.18 s), adjusted automatically while running |
+
+The main popup keeps the four switches; speed, the run summary, the suggestion, the validation report and reset live in the ⚙ panel (a dot on ⚙ means something there needs a look).
 
 How the settings work together:
 
 - **Adaptive pacing.** Pauses grow ×2 on every empty batch (up to ×4) and shrink by 0.1 after each good one. Facebook's response time is tracked as a moving average; if it doubles against the first five batches, pauses grow too. The popup shows the live factor.
-- **Progress and time left.** With a date limit, progress is the share of the time span covered and the estimate scales the elapsed time; without one, the popup shows messages per minute.
-- **Checks before Start.** The run is refused when the saved data already reaches the chosen date. A warning (press Start again to continue) appears when Facebook blocked the last run and Speed isn't Safe, when voice is on with Fast, or when less than 1 GB of disk is free.
+- **Live rate.** While running, the progress card shows messages per minute.
+- **Checks before Start.** A warning (press Start again to continue) appears when Facebook blocked the last run and Speed isn't Safe, when voice is on with Fast, or when less than 1 GB of disk is free.
 - **Suggestions from history.** The last three runs of the chat are read from the run log: a block suggests Safe, repeated stalls suggest one step slower, a clean Safe run suggests Balanced.
 - **Skipped media.** Photos or voice notes skipped while collection was off are counted, with a note when "Continue where you stopped" would pass over them.
 - Settings are locked during a run and show what the run actually uses. They are validated on every read (wrong values fall back to defaults and are listed in the ⚙ panel), and the panel can reset them.
@@ -122,7 +123,7 @@ The probe outputs only structure: key names, value types, lengths, timestamps an
 | 2 | Media: photos, stickers, videos, voice notes, avatars | ✅ done (verified, incl. E2EE) |
 | 3 | PDF pipeline (chunked print → merge → bookmarks, cross-chunk links) | ✅ built · ⏳ full-size test pending |
 | 4 | Cover, attachments, page numbers, themes, EN/বাংলা | ✅ done |
-| 4.5 | Settings: schema and validation, speed profiles, adaptive pacing, date limit, ETA, preflight checks, suggestions | ✅ built (v0.10) · ⏳ live-run test pending |
+| 4.5 | Settings: schema and validation, speed profiles, adaptive pacing, preflight checks, suggestions | ✅ built (v0.10) · ⏳ live-run test pending |
 | 5 | Jump-to-position resume via search (only if needed) | 💤 not planned yet |
 
 ## Privacy & disclaimer

@@ -32,7 +32,15 @@
         <button class="th" data-theme-pick="royal"><i style="background:linear-gradient(135deg,#22080f,#551a2d)"><b style="background:#d4af6a"></b></i><span data-i18n="th_royal"></span></button>
       </div>
       <div class="panel-label" data-i18n="set_run"></div>
-      <div class="panel-row"><span id="setCheck" class="set-check"></span><button id="resetRun" class="mini" data-i18n="set_reset"></button></div>
+      <div class="plan">
+        <div class="prow"><b data-i18n="o_speed"></b>
+          <span class="seg"><button data-speed="safe" data-i18n="sp_safe"></button><button data-speed="balanced" data-i18n="sp_balanced"></button><button data-speed="fast" data-i18n="sp_fast"></button></span></div>
+        <em id="speedSub"></em>
+        <button id="recUse" class="mini rec-btn" data-i18n="rc_use" hidden></button>
+      </div>
+      <div id="plan" class="panel-plan" hidden></div>
+      <div id="optLock" class="panel-plan lock" data-i18n="o_locked" hidden></div>
+      <div class="panel-row check"><span id="setCheck" class="set-check"></span><button id="resetRun" class="mini" data-i18n="set_reset"></button></div>
     </div>
   </header>
 
@@ -50,22 +58,13 @@
         <span id="stored" class="num">0</span>
         <span class="range"><span id="oldest">–</span> → <span id="newest">–</span></span>
         <span id="eta" class="eta" hidden></span>
-        <span id="bar" class="bar" hidden><i></i></span>
       </div>
-      <div class="card c1 third"><span class="k" data-i18n="s_elapsed"></span><span id="elapsed" class="v">–</span></div>
-      <div class="card c2 third"><span class="k" data-i18n="s_batches"></span><span id="batches" class="v">0</span></div>
-      <div class="card c6 third"><span class="k" data-i18n="s_heap"></span><span id="heap" class="v">–</span></div>
+      <div class="card c1"><span class="k" data-i18n="s_elapsed"></span><span id="elapsed" class="v">–</span></div>
+      <div class="card c2"><span class="k" data-i18n="s_batches"></span><span id="batches" class="v">0</span></div>
       <div class="card c3 wide"><span class="k" data-i18n="s_media"></span><span id="media" class="v">–</span></div>
       <div class="card c4"><span class="k" data-i18n="s_missing"></span><span id="missing" class="v">0</span></div>
       <div class="card c5"><span class="k" data-i18n="s_resumed"></span><span id="resumed" class="v">0</span></div>
-      <!-- run plan: গতি + তারিখ সীমা (এক card-এ, জায়গা বাঁচাতে) -->
-      <div class="plan">
-        <div class="prow"><b data-i18n="o_speed"></b>
-          <span class="seg"><button data-speed="safe" data-i18n="sp_safe"></button><button data-speed="balanced" data-i18n="sp_balanced"></button><button data-speed="fast" data-i18n="sp_fast"></button></span><button id="recUse" class="mini" data-i18n="rc_use" hidden></button></div>
-        <em id="speedSub"></em>
-        <div class="prow"><b data-i18n="o_until"></b><input type="date" id="until"><button id="untilClear" class="mini" data-i18n="o_until_clear"></button></div>
-        <em id="untilSub"></em>
-      </div>
+      <div class="card c6 wide"><span class="k" data-i18n="s_heap"></span><span id="heap" class="v">–</span></div>
     </section>
 
     <section class="side">
@@ -80,7 +79,6 @@
         <button id="start" class="btn go" data-i18n="b_start">Start</button>
         <button id="stop" class="btn stop" data-i18n="b_stop">Stop</button>
       </div>
-      <div class="plan-slot"><div id="plan" class="plan-line" hidden></div><div id="optLock" class="plan-line lock" data-i18n="o_locked" hidden></div></div>
       <button id="openViewer" class="btn pdf full" data-i18n="b_viewer"></button>
       <button id="clear" class="link-danger" data-i18n="b_clear"></button>
     </section>

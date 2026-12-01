@@ -21,28 +21,11 @@ function dur(ms) {
   return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
 }
 
-// অগ্রগতি অনুমান (খাঁটি function, test করা যায়)।
-// তারিখ সীমা থাকলে: শেষ লক্ষ্য জানা → সময়ের হিসাবে % = (newest − oldest) / (newest − until)।
-//   ETA = এ পর্যন্ত লাগা সময় × (বাকি সময়-ব্যাপ্তি / পার হওয়া ব্যাপ্তি) — অর্থাৎ ধরে নেওয়া হয় পুরোনো দিকেও
-//   একই হারে message আছে (মোটামুটি; ঘন আলাপের সময় একটু বেশি লাগতে পারে)। শুরুর ৩ মিনিট বা ২% এর কম হলে ETA নয় (অনিশ্চিত)।
-// সীমা না থাকলে: মোট জানা নেই → শুধু হার (message/মিনিট, engine-এর EWMA)।
-function estimate(s, untilMs, now) {
+// চলার গতি: chat-এর মোট message জানা যায় না, তাই % নয় — engine-এর মাপা হার (message/মিনিট, EWMA)।
+// reload-এর পর দ্রুত পার হওয়ার সময় হার মানে নেই → দেখানো হয় না।
+function liveRate(s) {
   if (!s || s.status !== 'running' || s.resuming) return null;
-  const o = Date.parse(s.oldest), n = Date.parse(s.newest);
-  const rate = s.pace && s.pace.rate ? s.pace.rate : null;
-  const elapsed = s.startedAt ? now - s.startedAt : 0;
-  if (untilMs && o && n && n > untilMs) {
-    const pct = Math.max(0, Math.min(1, (n - o) / (n - untilMs)));
-    let etaMs = null;
-    if (pct >= 0.02 && pct < 1 && elapsed > 180000) etaMs = elapsed * (1 - pct) / pct;
-    return { pct, etaMs, rate };
-  }
-  return rate ? { pct: null, etaMs: null, rate } : null;
-}
-function humanDur(ms) {
-  const m = Math.round(ms / 60000);
-  if (m < 1) return t('eta_lt1');
-  return m < 60 ? t('eta_min', { m }) : t('eta_hr', { h: Math.floor(m / 60), m: m % 60 });
+  return s.pace && s.pace.rate ? s.pace.rate : null;
 }
 
 // যে বার্তায় page reload করলে সমাধান হয়, সেখানে পাশেই "Reload this page"
@@ -97,18 +80,9 @@ async function renderNow() {
   $('batches').textContent = mine ? s.batches : 0;
   $('oldest').textContent = fmt(mine && s.oldest);
   $('newest').textContent = fmt(mine && s.newest);
-  const untilD = saved && saved.untilByChat && saved.untilByChat[thread];
-  const est = mine ? estimate(s, untilD ? Date.parse(untilD + 'T00:00:00') : null, Date.now()) : null;
-  $('eta').hidden = !est;
-  if (est) {
-    const parts = [];
-    if (est.pct != null) parts.push(Math.floor(est.pct * 100) + '%');
-    if (est.etaMs != null) parts.push(t('eta_left', { d: humanDur(est.etaMs) }));
-    if (est.rate) parts.push(t('eta_rate', { n: est.rate.toLocaleString() }));
-    $('eta').textContent = parts.join(' · ');
-    $('bar').hidden = est.pct == null;
-    if (est.pct != null) $('bar').firstElementChild.style.width = (est.pct * 100).toFixed(1) + '%';
-  } else $('bar').hidden = true;
+  const rate = mine ? liveRate(s) : null;
+  $('eta').hidden = !rate;
+  if (rate) $('eta').textContent = t('eta_rate', { n: rate.toLocaleString() });
   $('elapsed').textContent = mine && s.startedAt ? dur((running ? Date.now() : s.at) - s.startedAt) : '–';
   $('note').textContent = mine ? FBX_note(s.note) : '';
   $('note').title = $('note').textContent; // এক লাইনে কাটা, পুরোটা tooltip-এ
@@ -136,24 +110,18 @@ async function renderNow() {
     const ok = !!runRec.debugger;
     gs.hidden = false; gs.className = 'gst ' + (ok ? 'ok' : 'bad');
     gs.textContent = ok ? t('g_on') : (runRec.guardErr === 'canceled_by_user' ? t('g_canceled') : t('g_fail'));
-    gs.title = runRec.guardErr || '';
+    gs.title = runRec.guardErr === 'canceled_by_user' ? t('g_canceled_t') : (runRec.guardErr || '');
   } else gs.hidden = true;
   for (const id of RUN_OPTS) {
     $(id).disabled = running || !!busy;
+    $(id).title = running ? t('o_locked') : ''; // কেন বদলানো যাচ্ছে না
     if (runArgs && typeof runArgs[id] === 'boolean') $(id).checked = runArgs[id];
     else if (!running && saved) $(id).checked = saved[id];
   }
   $('optLock').hidden = !running;
-  document.querySelector('.stats').classList.toggle('run', running);
   document.querySelector('.side').classList.toggle('locked', running); // চলার সময় ব্যাখ্যা হালকা (লুকানো নয়: উচ্চতা স্থির থাকে)
   const sp = (runArgs && runArgs.pace && runArgs.pace.speed) || (saved && saved.speed) || 'balanced';
   for (const b of document.querySelectorAll('[data-speed]')) { b.classList.toggle('on', b.dataset.speed === sp); b.disabled = running || !!busy; }
-  // তারিখ সীমা (এই chat-এর জন্য আলাদা মনে থাকে)
-  const until = (saved && saved.untilByChat && saved.untilByChat[thread]) || '';
-  if (document.activeElement !== $('until')) $('until').value = until;
-  $('until').disabled = running || !!busy || !thread;
-  $('untilClear').disabled = running || !!busy || !until;
-  $('untilSub').textContent = until ? t('o_until_on', { date: new Date(until + 'T00:00:00').toLocaleDateString(FBX_LANG === 'en' ? 'en-GB' : 'bn-BD', { dateStyle: 'medium' }) }) : t('o_until_all');
   // পরামর্শ (run-এর বাইরে; log-সংখ্যা বা status বদলালে আবার হিসাব)
   if (thread && !running) {
     const logs = await FBX_DB.getLogs(thread).catch(() => []);
@@ -161,6 +129,8 @@ async function renderNow() {
     if (rk !== recKey) { recKey = rk; rec = recommendSpeed(logs, sp); }
   } else rec = null;
   $('recUse').hidden = !rec;
+  // ⚙-এ কিছু দেখার থাকলে (স্বাভাবিক নয় এমন গতি, পরামর্শ) gear-এ ছোট বিন্দু
+  $('gear').classList.toggle('dot', !!(rec || sp !== 'balanced'));
   const pi = running && s.pace;
   $('speedSub').textContent = pi && pi.m > 1.05 ? t('sp_live_slow', { m: pi.m.toFixed(1) }) : pi && pi.latMs ? t('sp_live', { ms: pi.latMs }) : rec ? t(rec.why, { s: t('sp_' + rec.speed), n: rec.n }) : t('sp_' + sp + '_sub');
   $('speedSub').classList.toggle('rec', !!rec);
@@ -189,13 +159,11 @@ async function renderNow() {
   // Start-এর আগে এক লাইনে: এই run আসলে কী করবে (সব setting মিলিয়ে)
   $('plan').hidden = running || !thread;
   if (!running && thread) {
-    const until2 = (saved && saved.untilByChat && saved.untilByChat[thread]) || '';
     const yes = (b) => (b ? '✓' : '✗');
     $('plan').textContent = [
       $('resume').checked ? t('pl_resume') : t('pl_new'),
       `${t('c_photos')} ${yes($('fetchPhotos').checked)}`, `${t('c_voice')} ${yes($('fetchVoice').checked)}`,
       t('sp_' + ((saved && saved.speed) || 'balanced')),
-      until2 ? t('pl_until', { date: until2 }) : t('pl_all'),
       `${t('pl_guard')} ${yes($('guard').checked)}`,
     ].join(' · ');
   }
@@ -243,13 +211,11 @@ let rec = null, recKey = '';
 
 // ---- Start-এর আগে cross-check (preflight)
 // block = শুরু করলে কিছুই হবে না বা ক্ষতি → শুরু নয়; warns = ঝুঁকি → একবার দেখিয়ে, আবার Start চাপলে তবু শুরু।
-//  P1 তারিখ সীমা + resume: DB-র সবচেয়ে পুরোনো message আগেই সীমার আগে → কাজ শেষ (block)
 //  P2 আগের run FB block-এ থেমেছে আর গতি নিরাপদ নয় → নিরাপদ বাছার পরামর্শ
 //  P3 voice চালু + দ্রুত: voice ধরতে play-এর সময় লাগে, দ্রুত গতিতে বেশি ফসকায় → স্বাভাবিক
 //  P4 disk-এ খালি জায়গা: ছবি/voice চালু থাকলে < 1 GB হলে সতর্ক (IndexedDB ভরে গেলে লেখা ব্যর্থ হয়)
 async function preflight(args, ctx) {
   const warns = [];
-  if (args.until && args.resume && ctx.oldestMs && ctx.oldestMs < Date.parse(args.until + 'T00:00:00')) return { block: 'pf_untilDone' };
   if (ctx.lastNote && /FB বাধা দিয়েছে/.test(ctx.lastNote) && args.speed !== 'safe') warns.push('pf_blocked');
   if (args.fetchVoice && args.speed === 'fast') warns.push('pf_voiceFast');
   if ((args.fetchPhotos || args.fetchVoice) && ctx.freeBytes != null && ctx.freeBytes < 1024 ** 3) warns.push('pf_disk');
@@ -279,7 +245,7 @@ function setBusy(kind) {
   await FBX_loadLang();
   const theme = await FBX_loadTheme();
   FBX_applyI18n();
-  // ⚙ panel: settings যাচাইয়ের ফল + run setting default-এ ফেরানো (ভাষা/থিম/তারিখ সীমা থাকে)
+  // ⚙ panel: settings যাচাইয়ের ফল + run setting default-এ ফেরানো (ভাষা/থিম থাকে)
   const showCheck = () => {
     const iss = FBX_settingsIssues;
     $('setCheck').textContent = iss.length ? t('set_fixed', { n: iss.length }) : t('set_ok');
@@ -318,18 +284,6 @@ function setBusy(kind) {
     $(id).checked = saved[id];
     $(id).onchange = async () => { saved = await FBX_patchSettings({ [id]: $(id).checked }); };
   }
-  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  $('until').max = today();
-  const setUntil = async (v) => {
-    const map = { ...(saved.untilByChat || {}) };
-    if (v && v > today()) { v = ''; warn('o_until_bad'); } // cross-check: ভবিষ্যতের তারিখ = কিছুই তোলা যেত না
-    else if (warnKey === 'o_until_bad') warn(null);
-    if (v) map[thread] = v; else delete map[thread];
-    saved = await FBX_patchSettings({ untilByChat: map });
-    render();
-  };
-  $('until').onchange = () => setUntil($('until').value);
-  $('untilClear').onclick = () => setUntil('');
   $('recUse').onclick = async () => { if (!rec) return; saved = await FBX_patchSettings({ speed: rec.speed }); recKey = ''; render(); };
   for (const b of document.querySelectorAll('[data-speed]')) {
     b.onclick = async () => { if (b.disabled) return; saved = await FBX_patchSettings({ speed: b.dataset.speed }); render(); };
@@ -338,13 +292,12 @@ function setBusy(kind) {
   $('resume').onchange = () => { resumeTouched = true; };
   $('start').onclick = async () => {
     setBusy('start');
-    const args = { resume: $('resume').checked, speed: saved.speed, until: (saved.untilByChat || {})[thread] || '', fetchPhotos: $('fetchPhotos').checked, fetchVoice: $('fetchVoice').checked, guard: $('guard').checked };
+    const args = { resume: $('resume').checked, speed: saved.speed, fetchPhotos: $('fetchPhotos').checked, fetchVoice: $('fetchVoice').checked, guard: $('guard').checked };
     const key = 'status:' + tab.id;
     const last = (await chrome.storage.session.get(key))[key];
     let freeBytes = null;
     try { const e = await navigator.storage.estimate(); if (e && e.quota) freeBytes = e.quota - (e.usage || 0); } catch { /* */ }
-    const pf = await preflight(args, { oldestMs: await FBX_DB.oldestTs(thread).catch(() => null), lastNote: last && last.thread === thread ? last.note : null, freeBytes });
-    if (pf.block) { warn(pf.block, { date: args.until }); setBusy(null); return; }
+    const pf = await preflight(args, { lastNote: last && last.thread === thread ? last.note : null, freeBytes });
     if (pf.warns.length && Date.now() - pfConfirm > 15000) {
       pfConfirm = Date.now();
       warn('pf_list', { list: pf.warns.map((k) => t(k, { gb: freeBytes != null ? (freeBytes / 1024 ** 3).toFixed(1) : '?' })).join(' ') });

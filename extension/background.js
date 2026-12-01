@@ -112,8 +112,6 @@ async function resolveStartArgs(thread, args) {
   const a = { ...args };
   a.pace = FBX_paceOf(a.speed); // popup শুধু নাম পাঠায়; সংখ্যা এক জায়গা থেকে (lib/settings.js)
   delete a.speed;
-  a.untilMs = FBX_dateToMs(a.until); // এই সময়ের আগের message লাগবে না → সেখানে পৌঁছালেই শেষ
-  delete a.until;
   if (a.resume) {
     const oldest = await FBX_DB.oldestTs(thread).catch(() => null);
     if (oldest) { a.fromBottom = false; a.resumeBeforeMs = oldest; } else a.fromBottom = true;

@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.10.1';
+  const VERSION = '0.10.2';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -668,8 +668,6 @@
     voiceNote: '',
     voicePauseUntil: 0,
     pace: null,
-    untilMs: null, // এর আগের message তোলা হবে না (user-এর বেছে নেওয়া তারিখ)
-    pastUntil: false,
   };
   function resetState() {
     state.seen.clear(); state.names = {}; state.oldestMs = state.newestMs = null; state.batches = 0;
@@ -764,7 +762,6 @@
         state.names[rec.senderId] = rec.senderName;
         names[rec.senderId] = rec.senderName;
       }
-      if (state.untilMs && rec.timestampMs && rec.timestampMs < state.untilMs) { state.pastUntil = true; continue; } // বেছে নেওয়া তারিখের আগের
       const old = state.resumeBeforeMs && rec.timestampMs && rec.timestampMs > state.resumeBeforeMs;
       if (!old && rec.attachments.some(needsFull)) needMedia.push({ row, rec });
       const sig = sigOf(rec);
@@ -919,9 +916,7 @@
     info() { return { m: +this.m.toFixed(2), latMs: this.ewma == null ? null : Math.round(this.ewma), baseMs: this.base == null ? null : Math.round(this.base), rate: this.rate == null ? null : Math.round(this.rate) }; },
   };
 
-  async function run({ fromBottom = true, fetchPhotos, fetchVoice, fetchMedia = true, guard = false, resumeBeforeMs = null, resumed = 0, pace = null, untilMs = null } = {}) {
-    state.untilMs = Number.isFinite(untilMs) && untilMs > 0 ? untilMs : null;
-    state.pastUntil = false;
+  async function run({ fromBottom = true, fetchPhotos, fetchVoice, fetchMedia = true, guard = false, resumeBeforeMs = null, resumed = 0, pace = null } = {}) {
     state.pace = cleanPace(pace);
     pacer.reset();
     const { timeoutMs, maxMisses } = state.pace;
@@ -998,7 +993,6 @@
       const gained = state.seen.size - before;
       pacer.onBatch(grew, latMs, gained, performance.now() - tBatch, !!state.resumeBeforeMs);
 
-      if (state.pastUntil) { state.status = 'done'; state.note = 'বেছে নেওয়া তারিখ পর্যন্ত পৌঁছেছে ✓'; break; }
       if (!grew && gained === 0) {
         misses++;
         const start = chatStartVisible(sc);

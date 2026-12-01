@@ -12,7 +12,6 @@ const FBX_SETTINGS_SCHEMA = {
   viewImages: { type: 'bool', def: true },    // viewer: ছবি দেখাও (PDF-এও)
   viewAttach: { type: 'bool', def: true },    // viewer: voice/video/chat.json PDF-এর ভেতরে
   viewCompress: { type: 'bool', def: false }, // viewer: বড় ছবি 1600px JPEG
-  untilByChat: { type: 'map', of: 'date', def: {} }, // { thread: 'YYYY-MM-DD' } — এই তারিখের আগের message তোলা হবে না
 };
 
 // গতির profile → engine-এর আসল মান। ভিত্তি (probe-এ মাপা): FB প্রতি batch-এ ~১৫টা message দেয়,
@@ -26,8 +25,6 @@ const FBX_PACE = {
   balanced: { minDelay: 200, maxDelay: 500, timeoutMs: 10000, maxMisses: 4 },
   fast: { minDelay: 60, maxDelay: 180, timeoutMs: 8000, maxMisses: 4 },
 };
-// 'YYYY-MM-DD' → সেই দিনের স্থানীয় 00:00 (ms); খালি/ভুল → null
-function FBX_dateToMs(d) { if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null; const ms = Date.parse(d + 'T00:00:00'); return Number.isNaN(ms) ? null : ms; }
 function FBX_paceOf(speed) { return { ...(FBX_PACE[speed] || FBX_PACE.balanced), speed: FBX_PACE[speed] ? speed : 'balanced' }; }
 
 function FBX_defaultSettings() {
@@ -66,6 +63,9 @@ function FBX_normalizeSettings(raw) {
   const src = raw && typeof raw === 'object' ? { ...raw } : {};
   const issues = [];
   // migrate v1 (v0.8 পর্যন্ত): fetchMedia → fetchPhotos (voice তখন আলাদা ছিল না → বন্ধ)
+  // v0.10.0-এর তারিখ সীমা বাদ (ব্যবহারকারীর সিদ্ধান্ত) → চুপচাপ মুছে ফেলা, 'ভুল মান' হিসেবে গোনা নয়
+  const hadRemoved = 'untilByChat' in src;
+  delete src.untilByChat;
   if (typeof src.fetchMedia === 'boolean') {
     if (typeof src.fetchPhotos !== 'boolean') src.fetchPhotos = src.fetchMedia;
     delete src.fetchMedia;
@@ -84,7 +84,7 @@ function FBX_normalizeSettings(raw) {
   }
   const unknown = Object.keys(src).filter((k) => k !== '_v' && !(k in FBX_SETTINGS_SCHEMA));
   if (unknown.length) issues.push('dropped: ' + unknown.join(','));
-  const changed = src._v !== FBX_SETTINGS_VERSION || issues.length > 0;
+  const changed = src._v !== FBX_SETTINGS_VERSION || issues.length > 0 || hadRemoved;
   return { settings: out, changed, issues };
 }
 
