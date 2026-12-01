@@ -8,10 +8,22 @@ function FBX_fixText(m) {
   return { ...m, text: a && !FBX_CIPHER_RE.test(a[1]) ? a[1] : null, textWasEncrypted: true };
 }
 
-// সব message ঠিক করা: নিজের লেখা, তারপর reply-র quote (FB-এর replyMessageText-ও cipher হতে পারে)
+// আগে জমানো data-ও ঠিক করা: FB-এর notice (E2EE "New messages and calls are secured…", sender "a participant")
+// message হিসেবে জমা থাকলে → system row (cover-এ তৃতীয় মানুষ নয়, bubble নয়)। শর্ত engine-এর isFbNotice-এর মতো।
+const FBX_NOTICE_RE = /^(new )?messages and calls are secured with end-to-end encryption|^only people in this chat can read|এন্ড-টু-এন্ড এনক্রিপশন/i;
+function FBX_fixNotice(m) {
+  if (!m || m.type === 'system') return m;
+  const txt = String(m.text || '').trim();
+  const generic = /^a participant$/i.test(String(m.senderName || '').trim());
+  const noAtt = !(m.attachments && m.attachments.length);
+  if (!((generic && noAtt) || (!m.isSelf && FBX_NOTICE_RE.test(txt)))) return m;
+  return { ...m, type: 'system', fbNotice: true, noticeSender: m.senderName || null, senderId: null, senderName: null, isSelf: false, reactions: [], reply: null };
+}
+
+// সব message ঠিক করা: notice, নিজের লেখা, তারপর reply-র quote (FB-এর replyMessageText-ও cipher হতে পারে)
 // → যার reply, সেই message export-এ থাকলে তার আসল লেখা।
 function FBX_fixAll(messages) {
-  const fixed = messages.map(FBX_fixText);
+  const fixed = messages.map((m) => FBX_fixNotice(FBX_fixText(m)));
   const textById = new Map(fixed.map((m) => [m.id, m.text]));
   return fixed.map((m) => {
     if (!m.reply || typeof m.reply.text !== 'string' || !FBX_CIPHER_RE.test(m.reply.text)) return m;

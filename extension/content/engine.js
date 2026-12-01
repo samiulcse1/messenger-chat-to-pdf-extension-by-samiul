@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.12.0';
+  const VERSION = '0.12.1';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -387,6 +387,16 @@
   }
 
   // ------------------------------------------------------------ normalize
+  // FB-এর নিজের notice যেগুলো message object হিসেবে আসে (sender = "a participant") — মানুষ নয়, system row।
+  // শর্ত: (sender সাধারণ নাম "a participant") অথবা (পুরো লেখাটাই চেনা notice-বাক্য) — যাতে কেউ নিজে
+  // "end-to-end encrypted" লিখলে সেটা ভুল করে system না হয়।
+  const NOTICE_RE = /^(new )?messages and calls are secured with end-to-end encryption|^only people in this chat can read|এন্ড-টু-এন্ড এনক্রিপশন/i;
+  const GENERIC_SENDER_RE = /^a participant$/i;
+  function isFbNotice(rec) {
+    const txt = String(rec.text || '').trim();
+    const generic = GENERIC_SENDER_RE.test(String(rec.senderName || '').trim());
+    return (generic && !rec.attachments.length) || (!rec.isSelf && NOTICE_RE.test(txt));
+  }
   function normalize(m, row, thread) {
     const ts = i64(m.timestampMs);
     const aria = ariaOf(row);
@@ -441,6 +451,9 @@
     }
     if (rec.isUnsent) { rec.unsentLabel = rec.text; rec.text = null; }
     rec.type = typeOf(rec);
+    if (isFbNotice(rec)) { // E2EE notice ইত্যাদি: তৃতীয় 'অংশগ্রহণকারী' নয়
+      rec.type = 'system'; rec.fbNotice = true; rec.noticeSender = rec.senderName; rec.senderId = null; rec.senderName = null; rec.isSelf = false; rec.reactions = [];
+    }
     return rec;
   }
 
