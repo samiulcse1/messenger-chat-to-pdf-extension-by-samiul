@@ -32,9 +32,12 @@ function liveRate(s) {
 
 // যে বার্তায় page reload করলে সমাধান হয়, সেখানে পাশেই "Reload this page"
 const NEEDS_RELOAD = new Set(['w_injected', 'w_cantRun', 'w_startFail']);
+const WARN_BAD = new Set(['w_cantRun', 'w_startFail']); // লাল; বাকিগুলো হলুদ (কিছু করতে হবে)
 function warn(key, vars) {
   warnKey = key; warnVars = vars || null;
   $('warn').hidden = !key;
+  $('warn').classList.toggle('bad', WARN_BAD.has(key));
+  $('warnTitle').textContent = key ? t(key.replace(/^w_/, 'wt_')) : ''; // ছোট শিরোনাম (না থাকলে খালি)
   $('warnText').textContent = key ? t(key, vars) : '';
   $('reload').hidden = !NEEDS_RELOAD.has(key);
 }
@@ -75,7 +78,7 @@ async function renderNow() {
   const mine = s && s.thread === thread;
   const stored = thread ? await FBX_DB.count(thread) : 0;
   const running = mine && s.status === 'running';
-  const st = mine ? s.status : 'idle';
+  const st = mine ? s.status : thread ? 'idle' : 'nochat'; // chat না খুললে 'Ready' নয়
   $('status').textContent = t('st_' + st) || st;
   $('status').className = 'pill ' + st;
   $('stored').textContent = stored.toLocaleString();

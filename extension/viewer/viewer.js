@@ -22,6 +22,11 @@ function fullTime(ms) {
   const d = new Date(ms);
   return `${dayKey(d)} (${DAYS[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${tzLabel(d)}`;
 }
+// message-এর মাথায় শুধু সময় (তারিখ দিনের শিরোনামে আছে): "11:21:15 PM"
+function clockTime(ms) {
+  const d = new Date(ms), h = d.getHours();
+  return `${(h % 12) || 12}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${h < 12 ? 'AM' : 'PM'}`;
+}
 const monthName = (d) => d.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
 const dayName = (d) => d.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 function dur(ms) {
@@ -173,7 +178,7 @@ function render() {
         lastMonth = mk; lastDay = null;
       }
       if (dk !== lastDay) {
-        out.push(`<h3 class="day" id="day-${dk}"><a class="anc" href="#day-${dk}">${esc(dayName(d))}</a></h3>`);
+        out.push(`<h3 class="day" id="day-${dk}"><a class="anc" href="#day-${dk}">${esc(dayName(d))}<span class="tz">${esc(tzLabel(d))}</span></a></h3>`);
         OUTLINE.push({ level: 2, title: dayName(d), id: `day-${dk}` });
         lastDay = dk; prev = null;
       }
@@ -213,7 +218,7 @@ function render() {
     if (m.isForwarded) flags.push('forwarded');
     if (m.isUnsent && m.unsentTimestampMs) flags.push('unsent ' + fullTime(m.unsentTimestampMs).slice(11, 19));
     const seqHtml = targets.has(seq) ? `<a class="anc" href="#m${seq}">#${seq.toLocaleString()}</a>` : `#${seq.toLocaleString()}`;
-    parts.push(`<div class="meta"><span class="seq">${seqHtml}</span><span>${esc(fullTime(m.timestampMs))}</span>${flags.map((f) => `<span class="flag">${esc(f)}</span>`).join('')}</div>`);
+    parts.push(`<div class="meta"><span class="seq">${seqHtml}</span><span class="tm" title="${esc(fullTime(m.timestampMs))}">${m.timestampMs ? esc(clockTime(m.timestampMs)) : ''}</span>${flags.map((f) => `<span class="flag">${esc(f)}</span>`).join('')}</div>`);
     const av = me ? '' : `<div class="avcol">${lastOfGroup ? avatarHtml(m.senderId, who) : ''}</div>`;
     out.push(`<div class="msg${me ? ' me' : ''}" id="m${seq}" data-q="${esc(((m.text || '') + ' ' + who).toLowerCase())}">${av}<div class="body">${parts.join('')}</div></div>`);
     prev = m;

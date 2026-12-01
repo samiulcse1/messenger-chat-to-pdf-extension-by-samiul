@@ -47,8 +47,9 @@
   </header>
 
   <!-- সতর্কবার্তা + দরকার হলে ঠিক পাশেই reload বোতাম -->
-  <div id="warn" class="warn" hidden>
-    <span id="warnText"></span>
+  <div id="warn" class="warn" hidden role="alert">
+    <span class="warn-ic" aria-hidden="true">!</span>
+    <div class="warn-body"><b id="warnTitle"></b><span id="warnText"></span></div>
     <button id="reload" class="btn-reload" data-i18n="b_reload" data-i18n-title="reload_hint" hidden></button>
   </div>
 
