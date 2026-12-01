@@ -2,6 +2,9 @@
 // Plan (মেয়াদ): payload.x = শেষ দিন (YYYY-MM-DD); 1m $5, 3m $10, 1y $20 — বানায় license/make-license.js।
 // Key = "CK1-" + base64url(JSON payload) + "." + base64url(ECDSA P-256 / SHA-256 signature, raw r||s)।
 // শুধু বিক্রেতার কাছে থাকা private key দিয়েই সঠিক key বানানো যায়; এখানে আছে শুধু public key।
+// Premium চালু/বন্ধ: false = পুরো extension free (কোনো সীমা নেই, Premium-এর কোনো UI নেই)।
+// Trader account verify হলে true করুন (ব্যবহারকারীর সিদ্ধান্ত 2026-12-02: আপাতত free)।
+const FBX_PREMIUM_ENABLED = false;
 const FBX_FREE_LIMIT = 100; // free-তে viewer/PDF/chat.json-এ সবচেয়ে নতুন এতগুলো message
 // Premium নেওয়া: email-এ যোগাযোগ → বিক্রেতা token পাঠান → এখানে paste করলে মেয়াদ অনুযায়ী চালু
 const FBX_SUPPORT_EMAIL = 'samiulcse1@gmail.com'; // UI-তে লেখা থাকে (mail app না থাকলেও copy করা যায়)

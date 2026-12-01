@@ -119,6 +119,7 @@ h1 { font-size: 16px; margin: 0; letter-spacing: .2px; }
 .plan { display: flex; flex-direction: column; gap: 1px; } /* ⚙ panel-এর ভেতরে: গতি + তারিখ সীমা */
 .rec-btn { align-self: flex-start; margin: -2px 0 4px; }
 .prem { background: var(--accent-tint); border: 1px solid var(--accent-line); border-radius: 10px; padding: 8px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+.prem[hidden], #premLabel[hidden] { display: none; }
 .prem-state { font-size: 12px; color: var(--ink); line-height: 1.4; }
 .prem-state.on { color: var(--ok); font-weight: 700; }
 .prem-state.exp { color: var(--bad); font-weight: 700; }

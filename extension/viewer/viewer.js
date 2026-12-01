@@ -57,7 +57,7 @@ async function load() {
   // Free: সবচেয়ে নতুন FBX_FREE_LIMIT-টা (viewer, PDF, PDF-এর chat.json, voice/video সব এখান থেকেই নেয়)
   const all = FBX_fixAll(messages);
   const lic = await FBX_getLicense();
-  const limited = !FBX_licActive(lic) && all.length > FBX_FREE_LIMIT;
+  const limited = FBX_PREMIUM_ENABLED && !FBX_licActive(lic) && all.length > FBX_FREE_LIMIT;
   DATA = { meta: meta || { names: {} }, messages: limited ? all.slice(-FBX_FREE_LIMIT) : all, mediaMeta, urls, total: all.length, limited, lic };
   render();
   $('progress').textContent = '';

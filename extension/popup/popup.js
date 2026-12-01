@@ -78,7 +78,7 @@ async function renderNow() {
   const mine = s && s.thread === thread;
   const stored = thread ? await FBX_DB.count(thread) : 0;
   // Free: PDF-এ শুধু নতুন FBX_FREE_LIMIT-টা — জমা তার বেশি হলে বোতামের নিচে জানানো
-  const showFree = !FBX_licActive(premium) && stored > FBX_FREE_LIMIT;
+  const showFree = FBX_PREMIUM_ENABLED && !FBX_licActive(premium) && stored > FBX_FREE_LIMIT;
   $('freeNote').hidden = !showFree;
   if (showFree) $('freeNote').textContent = t('pr_note', { n: FBX_FREE_LIMIT, total: stored.toLocaleString() });
   const running = mine && s.status === 'running';
@@ -299,6 +299,7 @@ function setBusy(kind) {
     $('setCheck').classList.toggle('fixed', iss.length > 0);
   };
   await FBX_getSettings(); showCheck();
+  $('premLabel').hidden = $('premBox').hidden = !FBX_PREMIUM_ENABLED; // Premium বন্ধ → ⚙-এ অংশটাই নেই
   premium = await FBX_getLicense();
   $('premBuy').href = FBX_BUY_URL;
   $('premMail').textContent = FBX_SUPPORT_EMAIL;
