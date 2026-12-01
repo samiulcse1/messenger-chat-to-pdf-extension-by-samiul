@@ -15,7 +15,7 @@
   window.__FBX_ENGINE__ = true;
 
   const TAG = 'FBX_EXT_v1';
-  const VERSION = '0.10.0';
+  const VERSION = '0.10.1';
   const ROW_SEL = '[data-scope="messages_table"]';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -77,7 +77,14 @@ async function send(cmd, args) {
   }
 }
 
+let rendering = false, renderAgain = false;
 async function render() {
+  if (rendering) { renderAgain = true; return; }
+  rendering = true;
+  try { await renderNow(); } catch (e) { console.error('[FBX] render', e); }
+  finally { rendering = false; if (renderAgain) { renderAgain = false; setTimeout(render, 50); } }
+}
+async function renderNow() {
   const key = 'status:' + tab.id;
   const s = (await chrome.storage.session.get(key))[key];
   const mine = s && s.thread === thread;
@@ -104,6 +111,7 @@ async function render() {
   } else $('bar').hidden = true;
   $('elapsed').textContent = mine && s.startedAt ? dur((running ? Date.now() : s.at) - s.startedAt) : '–';
   $('note').textContent = mine ? FBX_note(s.note) : '';
+  $('note').title = $('note').textContent; // এক লাইনে কাটা, পুরোটা tooltip-এ
   $('missing').textContent = mine ? (s.missingMedia || 0) : 0;
   $('heap').textContent = s && s.heapMB ? s.heapMB + ' MB' : '–';
   $('resumed').textContent = mine ? (s.resumed || 0) + (s.resuming ? ' (' + t('returning') + ')' : '') : 0;
@@ -137,7 +145,7 @@ async function render() {
   }
   $('optLock').hidden = !running;
   document.querySelector('.stats').classList.toggle('run', running);
-  document.querySelector('.side').classList.toggle('locked', running); // চলার সময় ব্যাখ্যা লুকানো (জায়গা বাঁচে, scroll নয়)
+  document.querySelector('.side').classList.toggle('locked', running); // চলার সময় ব্যাখ্যা হালকা (লুকানো নয়: উচ্চতা স্থির থাকে)
   const sp = (runArgs && runArgs.pace && runArgs.pace.speed) || (saved && saved.speed) || 'balanced';
   for (const b of document.querySelectorAll('[data-speed]')) { b.classList.toggle('on', b.dataset.speed === sp); b.disabled = running || !!busy; }
   // তারিখ সীমা (এই chat-এর জন্য আলাদা মনে থাকে)
@@ -191,6 +199,8 @@ async function render() {
       `${t('pl_guard')} ${yes($('guard').checked)}`,
     ].join(' · ');
   }
+  // লম্বা লেখা ২ লাইনে কাটা থাকে (CSS) — পুরোটা tooltip-এ
+  document.querySelectorAll('.opt em, .plan em').forEach((e) => { e.title = e.textContent; });
   $('openViewer').disabled = !thread || stored === 0;
   $('clear').disabled = !thread || running || stored === 0;
   if (thread) {
