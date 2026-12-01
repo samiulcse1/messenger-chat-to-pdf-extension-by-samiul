@@ -232,6 +232,19 @@ function render() {
 
 function applyOpts() {
   document.body.classList.toggle('hide-images', !$('optImages').checked);
+  crossCheckOpts();
+}
+
+// option-গুলোর মধ্যে মিল যাচাই: যা এই chat-এ কোনো কাজ করবে না তা বন্ধ দেখাও (কারণ tooltip-এ)
+//  - কোনো voice/video জমা নেই → "voice/video PDF-এর ভেতরে" অকেজো (chat.json তখনও যায়, তাই শুধু জানানো)
+//  - ছবি দেখানো বন্ধ → "PDF হালকা" অকেজো
+function crossCheckOpts() {
+  if (!DATA) return;
+  const av = Object.values(DATA.urls).filter((u) => /^(audio|video)\//.test(u.mime || '')).length;
+  $('optAttach').parentElement.title = av ? t('v_attach_t') : t('v_attach_none');
+  const imgsOn = $('optImages').checked;
+  $('optCompress').disabled = !imgsOn;
+  $('optCompress').parentElement.title = imgsOn ? t('v_compress_t') : t('v_compress_off');
 }
 
 // ---- খোঁজা
@@ -249,14 +262,21 @@ $('search').addEventListener('keydown', (e) => {
   n.scrollIntoView({ block: 'center' });
   $('searchInfo').textContent = `${hitAt + 1}/${hits.length}`;
 });
-$('optImages').onchange = applyOpts;
+// option মনে রাখা (lib/settings.js)
+const VIEW_OPTS = { optImages: 'viewImages', optAttach: 'viewAttach', optCompress: 'viewCompress' };
+for (const [id, key] of Object.entries(VIEW_OPTS)) {
+  $(id).onchange = async () => { await FBX_patchSettings({ [key]: $(id).checked }); applyOpts(); };
+}
 
 // ---- PDF: viewer/pdf.js (ভাগে ভাগে print → জোড়া → bookmark, link, page নম্বর, attachment)
 $('makePdf').onclick = () => FBX_makePdf();
 
 (async () => {
   await FBX_loadLang();
+  const st = await FBX_getSettings();
+  for (const [id, key] of Object.entries(VIEW_OPTS)) $(id).checked = st[key];
   FBX_applyI18n();
+  applyOpts(); // i18n-এর পরে, যাতে cross-check-এর tooltip থাকে
   for (const b of document.querySelectorAll('.lang button')) {
     b.onclick = async () => { await FBX_setLang(b.dataset.lang); FBX_applyI18n(); if (DATA) render(); };
   }

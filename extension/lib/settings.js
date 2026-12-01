@@ -9,6 +9,9 @@ const FBX_SETTINGS_SCHEMA = {
   fetchVoice: { type: 'bool', def: false },
   guard: { type: 'bool', def: true },
   speed: { type: 'enum', values: ['safe', 'balanced', 'fast'], def: 'balanced' },
+  viewImages: { type: 'bool', def: true },    // viewer: ছবি দেখাও (PDF-এও)
+  viewAttach: { type: 'bool', def: true },    // viewer: voice/video/chat.json PDF-এর ভেতরে
+  viewCompress: { type: 'bool', def: false }, // viewer: বড় ছবি 1600px JPEG
   untilByChat: { type: 'map', of: 'date', def: {} }, // { thread: 'YYYY-MM-DD' } — এই তারিখের আগের message তোলা হবে না
 };
 
