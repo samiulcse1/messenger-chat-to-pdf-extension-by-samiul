@@ -179,6 +179,22 @@ async function render() {
   }
 }
 
+// ---- Start-এর আগে cross-check (preflight)
+// block = শুরু করলে কিছুই হবে না বা ক্ষতি → শুরু নয়; warns = ঝুঁকি → একবার দেখিয়ে, আবার Start চাপলে তবু শুরু।
+//  P1 তারিখ সীমা + resume: DB-র সবচেয়ে পুরোনো message আগেই সীমার আগে → কাজ শেষ (block)
+//  P2 আগের run FB block-এ থেমেছে আর গতি নিরাপদ নয় → নিরাপদ বাছার পরামর্শ
+//  P3 voice চালু + দ্রুত: voice ধরতে play-এর সময় লাগে, দ্রুত গতিতে বেশি ফসকায় → স্বাভাবিক
+//  P4 disk-এ খালি জায়গা: ছবি/voice চালু থাকলে < 1 GB হলে সতর্ক (IndexedDB ভরে গেলে লেখা ব্যর্থ হয়)
+async function preflight(args, ctx) {
+  const warns = [];
+  if (args.until && args.resume && ctx.oldestMs && ctx.oldestMs < Date.parse(args.until + 'T00:00:00')) return { block: 'pf_untilDone' };
+  if (ctx.lastNote && /FB বাধা দিয়েছে/.test(ctx.lastNote) && args.speed !== 'safe') warns.push('pf_blocked');
+  if (args.fetchVoice && args.speed === 'fast') warns.push('pf_voiceFast');
+  if ((args.fetchPhotos || args.fetchVoice) && ctx.freeBytes != null && ctx.freeBytes < 1024 ** 3) warns.push('pf_disk');
+  return { warns };
+}
+let pfConfirm = 0; // সতর্কবার্তা দেখানোর সময়; ১৫s-এর মধ্যে আবার Start = তবু শুরু
+
 function setOffHint(id, n, key) {
   const em = $(id).parentElement.querySelector('em');
   if (n) { em.textContent = t(key, { n: n.toLocaleString() }); em.classList.add('off-hint'); }
@@ -242,8 +258,21 @@ function setBusy(kind) {
   $('resume').onchange = () => { resumeTouched = true; };
   $('start').onclick = async () => {
     setBusy('start');
-    if (!(await send('status'))) { setBusy(null); return; } // engine আছে কিনা (না থাকলে inject)
     const args = { resume: $('resume').checked, speed: saved.speed, until: (saved.untilByChat || {})[thread] || '', fetchPhotos: $('fetchPhotos').checked, fetchVoice: $('fetchVoice').checked, guard: $('guard').checked };
+    const key = 'status:' + tab.id;
+    const last = (await chrome.storage.session.get(key))[key];
+    let freeBytes = null;
+    try { const e = await navigator.storage.estimate(); if (e && e.quota) freeBytes = e.quota - (e.usage || 0); } catch { /* */ }
+    const pf = await preflight(args, { oldestMs: await FBX_DB.oldestTs(thread).catch(() => null), lastNote: last && last.thread === thread ? last.note : null, freeBytes });
+    if (pf.block) { warn(pf.block, { date: args.until }); setBusy(null); return; }
+    if (pf.warns.length && Date.now() - pfConfirm > 15000) {
+      pfConfirm = Date.now();
+      warn('pf_list', { list: pf.warns.map((k) => t(k, { gb: freeBytes != null ? (freeBytes / 1024 ** 3).toFixed(1) : '?' })).join(' ') });
+      setBusy(null); return;
+    }
+    pfConfirm = 0;
+    if (warnKey === 'pf_list') warn(null);
+    if (!(await send('status'))) { setBusy(null); return; } // engine আছে কিনা (না থাকলে inject)
     const r = await chrome.runtime.sendMessage({ from: 'popup', type: 'start', tabId: tab.id, thread, args });
     if (!r || !r.ok) { warn('w_startFail'); setBusy(null); }
     resumeTouched = false;
