@@ -2,7 +2,7 @@
 
 A Chrome extension (Manifest V3) that exports an entire Facebook Messenger conversation, including text, photos, stickers, emoji, voice notes, videos, replies, reactions and exact timestamps, into **one** searchable, Messenger-styled PDF.
 
-> **Status:** 🚧 Beta (v0.10.2). All planned features are built. Capture and media have been verified on live chats (including end-to-end encrypted ones); the reload guard and the full PDF pipeline still need a long real-world run.
+> **Status:** 🚧 Beta (v0.11). All planned features are built. Capture and media have been verified on live chats (including end-to-end encrypted ones); the reload guard and the full PDF pipeline still need a long real-world run.
 
 ---
 
@@ -42,7 +42,7 @@ This project focuses on four things: **completeness**, **stability over long run
 
 **Interface**
 - English / বাংলা, switchable
-- Four themes: Midnight Gold (default), Emerald, Graphite, Royal Wine, chosen from a small ⚙ panel
+- Six soft, low-contrast themes: Pearl Navy (default), Sage, Mist, Dusty Rose, Warm Taupe, Soft Iris, chosen from the ⚙ panel
 - **100% local**: nothing is sent to any server
 
 ## How it works (short)

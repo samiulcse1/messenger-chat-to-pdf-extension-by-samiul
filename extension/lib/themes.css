@@ -1,39 +1,70 @@
 /* থিম — শুধু রঙের variable। popup, viewer আর PDF সবাই এগুলো ব্যবহার করে।
-   নতুন থিম যোগ করতে: একটা [data-theme="…"] block + i18n-এ নাম + popup-এর তালিকায় একটা লাইন। */
+   নীতি (v0.11): নরম ও মার্জিত — কম saturation, প্রতিটা থিমে একটাই শান্ত মূল রঙ (header, Start, নিজের bubble)
+   আর একটা মিলানো হালকা accent; background উষ্ণ off-white; status রঙ (ঠিক/সতর্ক/সমস্যা) সব থিমে একই নরম সুর।
+   নতুন থিম: একটা [data-theme="…"] block + lib/settings.js-এর তালিকা + i18n-এ নাম + popup-এর swatch। */
+:root {
+  --ok: #4f7a62; --ok-tint: #e9f2ec;
+  --warn: #93702f; --warn-tint: #f8f2e4; --warn-line: #e9dbb8;
+  --bad: #a3524f; --bad-tint: #f8eeec; --bad-line: #ecd4d0;
+  --shadow: rgba(38, 36, 44, .06); --shadow-2: rgba(38, 36, 44, .10);
+  --on-primary: #ffffff;
+}
+/* ১. Pearl Navy (default) — ধূসর-নীল + champagne */
 :root, [data-theme="midnight"] {
-  --page-bg: #e9edf6; --surface: #ffffff; --surface-2: #f2f4fa; --them: #e6eaf3; --line: #dfe4ef; --sw-off: #cdd3e1;
-  --ink: #161a2e; --muted: #5f6680;
-  --grad: linear-gradient(135deg, #0b1226 0%, #18213f 55%, #232c52 100%);
-  --primary: #1d2a57; --primary-2: #2b3a75; --primary-tint: #eef0f6;
-  --accent: #c9a45c; --accent-2: #e3c789; --accent-deep: #b8924a; --accent-ink: #8a6a2f;
-  --accent-tint: #f5efe2; --accent-line: #eadcc0; --on-accent: #1a1406;
+  --page-bg: #f5f3ee; --surface: #ffffff; --surface-2: #f8f7f3; --them: #eeece6; --line: #e7e3da; --sw-off: #d6d2c8;
+  --ink: #23262e; --muted: #6e6f76;
+  --grad: linear-gradient(135deg, #3b4a63 0%, #55667f 100%);
+  --primary: #3e4f6b; --primary-2: #55667f; --primary-tint: #eef0f4;
+  --accent: #b79b6c; --accent-2: #dccaa6; --accent-deep: #9c8257; --accent-ink: #75603c;
+  --accent-tint: #f6f1e7; --accent-line: #e9dfcb; --on-accent: #2b2418;
 }
+/* ২. Sage — শান্ত ঋষি-সবুজ + বালি */
 [data-theme="emerald"] {
-  --page-bg: #e6f1ec; --surface: #ffffff; --surface-2: #f0f7f3; --them: #e0ede7; --line: #d6e6de; --sw-off: #c6d9cf;
-  --ink: #11231c; --muted: #58695f;
-  --grad: linear-gradient(135deg, #04201a 0%, #0b3a2f 55%, #12503f 100%);
-  --primary: #0f4c3a; --primary-2: #17644d; --primary-tint: #e9f3ef;
-  --accent: #d4af6a; --accent-2: #ecd7a3; --accent-deep: #b8924a; --accent-ink: #7a5b23;
-  --accent-tint: #f4efe1; --accent-line: #e8dbbd; --on-accent: #1a1406;
+  --page-bg: #f2f4f0; --surface: #ffffff; --surface-2: #f6f8f4; --them: #e9eee7; --line: #dfe5dc; --sw-off: #cdd5ca;
+  --ink: #222a25; --muted: #67716a;
+  --grad: linear-gradient(135deg, #4b6656 0%, #67816f 100%);
+  --primary: #4f6b5b; --primary-2: #67816f; --primary-tint: #edf2ee;
+  --accent: #b49c74; --accent-2: #d8c8a6; --accent-deep: #977f58; --accent-ink: #6f5c3b;
+  --accent-tint: #f5f0e6; --accent-line: #e6dcc7; --on-accent: #2a2418;
 }
+/* ৩. Mist — কুয়াশা-ধূসর + powder blue */
 [data-theme="graphite"] {
-  --page-bg: #e8eaee; --surface: #ffffff; --surface-2: #f2f3f6; --them: #e6e8ec; --line: #dcdfe5; --sw-off: #c9cdd5;
-  --ink: #17191d; --muted: #61666f;
-  --grad: linear-gradient(135deg, #0f1012 0%, #1b1d21 55%, #2a2d33 100%);
-  --primary: #2a2d33; --primary-2: #3c4048; --primary-tint: #f0f1f3;
-  --accent: #9fb4c7; --accent-2: #cfdbe6; --accent-deep: #7f97ad; --accent-ink: #4f6478;
-  --accent-tint: #eef2f6; --accent-line: #d6dee6; --on-accent: #0d1117;
+  --page-bg: #f1f3f5; --surface: #ffffff; --surface-2: #f6f7f9; --them: #e9ecf0; --line: #dfe3e8; --sw-off: #ccd2da;
+  --ink: #22262c; --muted: #697079;
+  --grad: linear-gradient(135deg, #4a5563 0%, #66717f 100%);
+  --primary: #4f5a69; --primary-2: #67727f; --primary-tint: #eef0f3;
+  --accent: #8fa3b8; --accent-2: #c5d2df; --accent-deep: #6f849a; --accent-ink: #4d6074;
+  --accent-tint: #eef3f7; --accent-line: #d7e0e9; --on-accent: #1e2833;
 }
+/* ৪. Dusty Rose — মলিন গোলাপি + rose gold */
 [data-theme="royal"] {
-  --page-bg: #f4e9ed; --surface: #ffffff; --surface-2: #faf3f5; --them: #f0e2e7; --line: #ecdce2; --sw-off: #dcc6ce;
-  --ink: #26131a; --muted: #775e66;
-  --grad: linear-gradient(135deg, #22080f 0%, #3a1020 55%, #551a2d 100%);
-  --primary: #561a2e; --primary-2: #722540; --primary-tint: #f6eef1;
-  --accent: #d4af6a; --accent-2: #ecd7a3; --accent-deep: #b8924a; --accent-ink: #7a5b23;
-  --accent-tint: #f6efe6; --accent-line: #ead9c4; --on-accent: #1a1406;
+  --page-bg: #f7f2f1; --surface: #ffffff; --surface-2: #faf6f5; --them: #f0e8e7; --line: #e9dedc; --sw-off: #d9cbc9;
+  --ink: #2c2426; --muted: #76696b;
+  --grad: linear-gradient(135deg, #7a5560 0%, #96717b 100%);
+  --primary: #7d5964; --primary-2: #93707a; --primary-tint: #f5eef0;
+  --accent: #c2a07f; --accent-2: #e0c9b3; --accent-deep: #a5835f; --accent-ink: #7a5d40;
+  --accent-tint: #f8f1ea; --accent-line: #ecdfd1; --on-accent: #2c2116;
+}
+/* ৫. Warm Taupe — উষ্ণ ধূসর-বাদামি + ক্রিম */
+[data-theme="taupe"] {
+  --page-bg: #f5f2ed; --surface: #ffffff; --surface-2: #f9f7f3; --them: #eee9e2; --line: #e5dfd5; --sw-off: #d4ccc0;
+  --ink: #2a2622; --muted: #736b63;
+  --grad: linear-gradient(135deg, #645a51 0%, #82766b 100%);
+  --primary: #685d54; --primary-2: #81756b; --primary-tint: #f2efeb;
+  --accent: #b8a07a; --accent-2: #dccdb0; --accent-deep: #9a835e; --accent-ink: #705e3f;
+  --accent-tint: #f6f1e8; --accent-line: #e8ddca; --on-accent: #2a2318;
+}
+/* ৬. Soft Iris — নরম বেগুনি-ধূসর + হালকা সোনালি */
+[data-theme="iris"] {
+  --page-bg: #f3f2f7; --surface: #ffffff; --surface-2: #f8f7fb; --them: #ebe9f2; --line: #e2dfeb; --sw-off: #d0ccdc;
+  --ink: #26242e; --muted: #6d6a78;
+  --grad: linear-gradient(135deg, #565273 0%, #736f90 100%);
+  --primary: #5a5679; --primary-2: #726e90; --primary-tint: #efeef5;
+  --accent: #b8a37d; --accent-2: #dccfb1; --accent-deep: #9a865f; --accent-ink: #715f3f;
+  --accent-tint: #f6f2e8; --accent-line: #e8dfcc; --on-accent: #2a2418;
 }
 
-/* PDF/print: পড়ার সুবিধায় page সাদা, লেখা গাঢ় (থিমের accent রঙ থাকে) */
+/* PDF/print: পড়ার সুবিধায় page সাদা, লেখা গাঢ় (থিমের রঙ থাকে) */
 @media print {
   :root, [data-theme] { --page-bg: #ffffff; --surface: #ffffff; --surface-2: #f6f6f9; }
 }

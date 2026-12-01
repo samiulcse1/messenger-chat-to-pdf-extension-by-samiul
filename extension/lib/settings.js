@@ -4,7 +4,7 @@
 const FBX_SETTINGS_VERSION = 2;
 const FBX_SETTINGS_SCHEMA = {
   lang: { type: 'enum', values: ['bn', 'en'], def: 'bn' },
-  theme: { type: 'enum', values: ['midnight', 'emerald', 'graphite', 'royal'], def: 'midnight' },
+  theme: { type: 'enum', values: ['midnight', 'emerald', 'graphite', 'royal', 'taupe', 'iris'], def: 'midnight' },
   fetchPhotos: { type: 'bool', def: true },
   fetchVoice: { type: 'bool', def: false },
   guard: { type: 'bool', def: true },
