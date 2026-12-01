@@ -1,6 +1,6 @@
 # Architecture
 
-> Design document for Messenger Chat → PDF. Status: beta (v0.9): capture, media, reload guard, PDF and the interface are built; see §9. Decisions marked **(verified)** were confirmed on the live site; the rest are planned.
+> Design document for Messenger Chat → PDF. Status: beta (v0.10): capture, media, reload guard, PDF and the interface are built; see §9. Decisions marked **(verified)** were confirmed on the live site; the rest are planned.
 
 ## 1. Requirements
 
@@ -88,7 +88,7 @@ Missing end-to-end-encrypted history (restore the secure storage first) · timer
 - Embedded audio and video open in Adobe Reader or Foxit, not in Chrome's PDF viewer.
 - Messenger UI changes will require maintenance.
 
-## 9. As built (v0.9)
+## 9. As built (v0.10)
 
 **Capture (verified on live chats).** A MAIN-world script walks the React tree from the root container (`__reactContainer$`) to map DOM rows to fibers, then reads `props.message` (int64 values arrive as `[high, low]` pairs). Attachments and reactions come from component props (`attachments[]` with `attachmentType` 1 sticker, 2 photo/video, 4 video, 5 voice, 7 share; `reactions[]` with `actorId`, `reaction`, timestamp). The sender name comes from the row's `aria-label`. In end-to-end encrypted chats the message text can still be the encrypted placeholder when first read, so the displayed text (`aria-label` / row text) is used instead; reply quotes are filled from the replied-to message.
 
@@ -99,3 +99,9 @@ Missing end-to-end-encrypted history (restore the secure storage first) · timer
 **PDF.** The viewer renders a Messenger-style page (cover, month/day headings, sequence numbers, exact times, reply links, reactions, avatars, media, and a list of missing media). It is split into sections of about 1,200 messages at day boundaries; each section is printed separately with `Page.printToPDF` and merged with pdf-lib. After merging, named destinations are rewritten to explicit page targets so reply links work across sections; month/day bookmarks and page numbers are added; voice notes, videos and `chat.json` are embedded as file attachments. Large photos can be downscaled to 1600 px JPEG for the PDF only (off by default, since the PDF is the only copy of the photos). The output is a single file, `Messenger chat - <name> - <date>.pdf`, saved with `chrome.downloads`; if the debugger cannot attach, the browser print dialog is used instead.
 
 **Interface.** The popup shows progress, the last run-log events and four settings: continue where you stopped (set automatically from the last run's state), collect photos, collect voice, reload protection. Text is bilingual (`lib/i18n.js`, English / Bengali, stored in `settings.lang`); messages produced by the engine are translated in the popup. Four themes (Midnight Gold, Emerald, Graphite, Royal Wine) are pure CSS variables in `lib/themes.css`, selected through `<html data-theme>` and `settings.theme`; an open viewer follows changes through `storage.onChanged`, and printed PDF pages stay white.
+
+**Settings (v0.10).** `lib/settings.js` is the single schema for every setting (type, default, range, per-chat maps) and is loaded by the popup, the viewer and the service worker. Every read is normalized: values from v0.8 are migrated (`fetchMedia` → `fetchPhotos`), invalid values fall back to defaults, unknown keys are dropped, and the list of fixes is shown in the ⚙ panel. Writes are queued so two quick toggles can't overwrite each other (read-modify-write race). The popup sends only names (`speed: 'fast'`, `until: '2026-03-01'`, `resume: true`); the service worker turns them into concrete engine arguments: `pace` from the speed table, `untilMs` as local midnight, and for resume `resumeBeforeMs` = the oldest stored timestamp, starting from the current scroll position.
+
+**Pacing.** Each speed profile gives a delay range, a first batch timeout (doubling on misses, at most 60 s) and a miss limit. The engine wraps the delay in an AIMD controller: an empty batch doubles the multiplier (at most ×4), a good batch subtracts 0.1 (at least ×1), and batch latency is tracked as an EWMA (α = 0.3) against the mean of the first five batches. If it rises above twice that baseline, the multiplier grows by 0.25. Messages per minute (EWMA, α = 0.2, excluding the quick pass after a resume) is reported in the heartbeat for the popup's estimate.
+
+**Popup checks.** Before Start: block if the saved data already reaches the date limit with resume on; warn (press again to continue) on a previous Facebook block with a speed other than Safe, on voice with Fast, or on less than 1 GB of free storage. During a run the switches are locked and mirror the run's real arguments, and the reload guard reports whether the debugger is really attached. After a run, attachments skipped while collection was off are counted by a cursor over the thread's messages, and a speed suggestion is derived from the last three runs in the log.
