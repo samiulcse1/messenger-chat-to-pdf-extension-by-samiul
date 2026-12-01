@@ -99,20 +99,16 @@ const FBX_NOTE_EN = [
 ];
 
 let FBX_LANG = 'bn';
-const FBX_THEMES = ['midnight', 'emerald', 'graphite', 'royal'];
-// থিম: শুধু <html data-theme> বদলায় (lib/themes.css-এর variable); অজানা মান হলে Midnight
+const FBX_THEMES = FBX_SETTINGS_SCHEMA.theme.values;
+// থিম: শুধু <html data-theme> বদলায় (lib/themes.css-এর variable); অজানা মান হলে Midnight (lib/settings.js)
 async function FBX_loadTheme() {
-  const st = (await chrome.storage.local.get('settings')).settings || {};
-  const th = FBX_THEMES.includes(st.theme) ? st.theme : 'midnight';
+  const th = (await FBX_getSettings()).theme;
   document.documentElement.dataset.theme = th;
   return th;
 }
 async function FBX_setTheme(th) {
-  if (!FBX_THEMES.includes(th)) th = 'midnight';
-  const st = (await chrome.storage.local.get('settings')).settings || {};
-  st.theme = th;
-  await chrome.storage.local.set({ settings: st });
-  document.documentElement.dataset.theme = th;
+  const st = await FBX_patchSettings({ theme: th });
+  document.documentElement.dataset.theme = st.theme;
 }
 // অন্য page-এ (popup ↔ viewer) থিম বদলালে এখানেও সঙ্গে সঙ্গে
 try {
@@ -124,17 +120,14 @@ try {
   });
 } catch { /* */ }
 async function FBX_loadLang() {
-  const st = (await chrome.storage.local.get('settings')).settings || {};
-  FBX_LANG = st.lang === 'en' ? 'en' : 'bn';
+  FBX_LANG = (await FBX_getSettings()).lang;
   document.documentElement.lang = FBX_LANG;
   return FBX_LANG;
 }
 async function FBX_setLang(lang) {
-  const st = (await chrome.storage.local.get('settings')).settings || {};
-  st.lang = lang;
-  await chrome.storage.local.set({ settings: st });
-  FBX_LANG = lang;
-  document.documentElement.lang = lang;
+  const st = await FBX_patchSettings({ lang });
+  FBX_LANG = st.lang;
+  document.documentElement.lang = FBX_LANG;
 }
 function t(key, vars) {
   let s = (FBX_I18N[FBX_LANG] || {})[key];

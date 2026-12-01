@@ -120,15 +120,11 @@ function setBusy(kind) {
   else if (!thread) warn('w_noChat');
   else send('status');
 
-  // settings মনে রাখা
-  const st = (await chrome.storage.local.get('settings')).settings || {};
+  // settings মনে রাখা (lib/settings.js: ধরন যাচাই, migrate, ক্রমে লেখা)
+  const st = await FBX_getSettings();
   for (const id of ['fetchPhotos', 'fetchVoice', 'guard']) {
-    if (typeof st[id] === 'boolean') $(id).checked = st[id];
-    $(id).onchange = async () => {
-      const cur = (await chrome.storage.local.get('settings')).settings || {};
-      cur[id] = $(id).checked;
-      chrome.storage.local.set({ settings: cur });
-    };
+    $(id).checked = st[id];
+    $(id).onchange = () => FBX_patchSettings({ [id]: $(id).checked });
   }
   // Start/Stop background-এর মাধ্যমে (reload হলে resume, guard, log সব সেখানে)
   $('resume').onchange = () => { resumeTouched = true; };

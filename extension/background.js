@@ -1,4 +1,4 @@
-importScripts('db.js');
+importScripts('db.js', 'lib/settings.js');
 
 // ============================================================ status / badge
 async function setStatus(tabId, s) {
