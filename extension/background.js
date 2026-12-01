@@ -100,7 +100,20 @@ async function detachDebugger(tabId) {
   try { await chrome.debugger.detach({ tabId }); } catch { /* */ }
 }
 
+// "যেখানে থেমেছিলেন": page যেখানেই থাকুক, DB-র সবচেয়ে পুরোনো message-এর চেয়ে নতুন অংশ দ্রুত পার হয়
+// (media আবার নয়), তারপর স্বাভাবিক তোলা। page আগে থেকেই উপরে থাকলে নিচে নামে না (fromBottom false)।
+async function resolveStartArgs(thread, args) {
+  const a = { ...args };
+  if (a.resume) {
+    const oldest = await FBX_DB.oldestTs(thread).catch(() => null);
+    if (oldest) { a.fromBottom = false; a.resumeBeforeMs = oldest; } else a.fromBottom = true;
+  } else if (typeof a.fromBottom !== 'boolean') a.fromBottom = true;
+  delete a.resume;
+  return a;
+}
+
 async function startRun(tabId, thread, args) {
+  args = await resolveStartArgs(thread, args);
   const runs = await getRuns();
   const prev = runs[tabId];
   runs[tabId] = {

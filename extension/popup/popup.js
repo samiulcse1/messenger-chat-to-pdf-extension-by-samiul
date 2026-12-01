@@ -79,6 +79,14 @@ async function render() {
   $('stop').disabled = !running || !!busy;
   // auto: আগের run থামানো/অসম্পূর্ণ আর data আছে → যেখানে থেমেছিল সেখান থেকে; নতুন → সবচেয়ে নতুন থেকে
   if (!resumeTouched && !running && !busy) $('resume').checked = !!(mine && stored > 0 && ['stopped', 'stalled', 'error'].includes(st));
+  // cross-check: resume চালু হলে কোথা থেকে চলবে তা দেখানো (DB-র সবচেয়ে পুরোনো message)
+  const canResume = stored > 0;
+  $('resume').disabled = running || !!busy || !canResume;
+  if (!canResume && $('resume').checked) $('resume').checked = false;
+  if ($('resume').checked && thread) {
+    const ots = await FBX_DB.oldestTs(thread).catch(() => null);
+    $('resumeSub').textContent = ots ? t('o_resume_from', { date: fmt(ots) }) : t('o_resume_sub');
+  } else $('resumeSub').textContent = t(canResume ? 'o_resume_sub' : 'o_resume_none');
   $('openViewer').disabled = !thread || stored === 0;
   $('clear').disabled = !thread || running || stored === 0;
   if (thread) {
@@ -131,7 +139,7 @@ function setBusy(kind) {
   $('start').onclick = async () => {
     setBusy('start');
     if (!(await send('status'))) { setBusy(null); return; } // engine আছে কিনা (না থাকলে inject)
-    const args = { fromBottom: !$('resume').checked, fetchPhotos: $('fetchPhotos').checked, fetchVoice: $('fetchVoice').checked, guard: $('guard').checked };
+    const args = { resume: $('resume').checked, fetchPhotos: $('fetchPhotos').checked, fetchVoice: $('fetchVoice').checked, guard: $('guard').checked };
     const r = await chrome.runtime.sendMessage({ from: 'popup', type: 'start', tabId: tab.id, thread, args });
     if (!r || !r.ok) { warn('w_startFail'); setBusy(null); }
     resumeTouched = false;
