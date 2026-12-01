@@ -158,7 +158,7 @@ function render() {
       <div><span>${esc(t('c_to'))}</span><b>${esc(dOnly(last && last.timestampMs))}</b></div>
     </div>
     ${missing ? `<div class="cv-note">${esc(t('c_missing'))}: ${missing} · <a class="anc" href="#missing-media">↓</a></div>` : ''}
-    <div class="cv-foot">${esc(t('c_made', { time: fullTime(Date.now()), v: chrome.runtime.getManifest().version }))}</div>
+    <div class="cv-foot">${esc(t('c_made', { time: fullTime(Date.now()), v: chrome.runtime.getManifest().version }))}<br>${esc(t('c_search'))}</div>
   </section>`);
 
   // ---- messages
