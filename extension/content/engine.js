@@ -701,6 +701,7 @@
       startedAt: state.startedAt,
       resuming: !!state.resumeBeforeMs,
       resumed: state.resumed,
+      pace: state.pace ? { speed: state.pace.speed, ...pacer.info() } : null,
       version: VERSION,
     });
   }
@@ -888,8 +889,36 @@
     if (p && typeof p.speed === 'string') o.speed = p.speed;
     return o;
   }
+  // ---- adaptive pacing (AIMD, TCP congestion control-এর মতো)
+  // m = delay-এর গুণক। খালি batch (miss) → m দ্বিগুণ (সর্বোচ্চ ×4) = দ্রুত পিছিয়ে আসা;
+  // ঠিকঠাক batch → m 0.1 করে কমে (সর্বনিম্ন ×1) = সাবধানে আবার গতি তোলা।
+  // FB-এর উত্তরের সময় (latency) EWMA দিয়ে মাপা; শুরুর ৫ batch-এর গড় = baseline। EWMA baseline-এর ২ গুণ
+  // ছাড়ালে (FB ধীর হচ্ছে: memory/server) m একটু বাড়ে, যাতে চাপ না বাড়িয়ে ধীর হয়।
+  // rate = message/মিনিট (EWMA, α=0.2) — popup-এ ETA-র জন্য। reload-এর পর দ্রুত পার হওয়ার অংশ গোনা হয় না।
+  const pacer = {
+    m: 1, ewma: null, base: null, n: 0, rate: null,
+    reset() { this.m = 1; this.ewma = null; this.base = null; this.n = 0; this.rate = null; },
+    onBatch(grew, latMs, gained, batchMs, skipping) {
+      if (!grew && gained === 0) { this.m = Math.min(4, this.m * 2); return; }
+      if (grew) {
+        this.ewma = this.ewma == null ? latMs : 0.3 * latMs + 0.7 * this.ewma;
+        this.n++;
+        if (this.n <= 5) this.base = this.base == null ? latMs : (this.base * (this.n - 1) + latMs) / this.n;
+      }
+      const slow = this.base && this.n > 5 && this.ewma > 2 * this.base;
+      this.m = slow ? Math.min(4, this.m + 0.25) : Math.max(1, +(this.m - 0.1).toFixed(2));
+      if (!skipping && batchMs > 0 && gained > 0) {
+        const inst = (gained / batchMs) * 60000;
+        this.rate = this.rate == null ? inst : 0.2 * inst + 0.8 * this.rate;
+      }
+    },
+    delay(p) { return (p.minDelay + Math.random() * (p.maxDelay - p.minDelay)) * this.m; },
+    info() { return { m: +this.m.toFixed(2), latMs: this.ewma == null ? null : Math.round(this.ewma), baseMs: this.base == null ? null : Math.round(this.base), rate: this.rate == null ? null : Math.round(this.rate) }; },
+  };
+
   async function run({ fromBottom = true, fetchPhotos, fetchVoice, fetchMedia = true, guard = false, resumeBeforeMs = null, resumed = 0, pace = null } = {}) {
     state.pace = cleanPace(pace);
+    pacer.reset();
     const { timeoutMs, maxMisses } = state.pace;
     if (state.status === 'running') return;
     const thread = threadFromUrl();
@@ -931,6 +960,7 @@
       if (b) { state.status = 'error'; state.note = 'FB বাধা দিয়েছে, থামানো হলো: ' + b; break; }
 
       const before = state.seen.size;
+      const tBatch = performance.now();
       const sh0 = sc.scrollHeight;
       const firstRow = rows()[0];
 
@@ -942,6 +972,7 @@
         await sleep(60);
       }
       toTop(sc);
+      const tAsk = performance.now();
 
       // exponential: 10s, 20s, 40s, 60s
       const grew = await waitFor(
@@ -950,6 +981,7 @@
         sc,
       );
       if (state.stop) break;
+      const latMs = performance.now() - tAsk;
       await sleep(150); // batch পুরো বসতে দাও
       c = collect();
       state.batches++;
@@ -959,6 +991,7 @@
       }
       await fillMissing(c.needMedia);
       const gained = state.seen.size - before;
+      pacer.onBatch(grew, latMs, gained, performance.now() - tBatch, !!state.resumeBeforeMs);
 
       if (!grew && gained === 0) {
         misses++;
@@ -979,7 +1012,7 @@
       }
       sendStatus();
       // jitter; reload-এর পর আগে তোলা অংশ পার হওয়ার সময় ছোট বিরতি (দ্রুত ফেরা)
-      await sleep(state.resumeBeforeMs ? 60 + Math.random() * 60 : state.pace.minDelay + Math.random() * (state.pace.maxDelay - state.pace.minDelay));
+      await sleep(state.resumeBeforeMs ? 60 + Math.random() * 60 : pacer.delay(state.pace));
     }
     if (state.stop && state.status === 'running') { state.status = 'stopped'; state.note = 'ব্যবহারকারী থামিয়েছে'; }
     clearInterval(hb);

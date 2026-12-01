@@ -93,7 +93,8 @@ async function render() {
   document.querySelector('.side').classList.toggle('locked', running); // চলার সময় ব্যাখ্যা লুকানো (জায়গা বাঁচে, scroll নয়)
   const sp = (runArgs && runArgs.pace && runArgs.pace.speed) || (saved && saved.speed) || 'balanced';
   for (const b of document.querySelectorAll('[data-speed]')) { b.classList.toggle('on', b.dataset.speed === sp); b.disabled = running || !!busy; }
-  $('speedSub').textContent = t('sp_' + sp + '_sub');
+  const pi = running && s.pace;
+  $('speedSub').textContent = pi && pi.m > 1.05 ? t('sp_live_slow', { m: pi.m.toFixed(1) }) : pi && pi.latMs ? t('sp_live', { ms: pi.latMs }) : t('sp_' + sp + '_sub');
   const canResume = stored > 0;
   $('resume').disabled = running || !!busy || !canResume;
   if (!canResume && $('resume').checked) $('resume').checked = false;
