@@ -146,8 +146,16 @@ async function render() {
   $('until').disabled = running || !!busy || !thread;
   $('untilClear').disabled = running || !!busy || !until;
   $('untilSub').textContent = until ? t('o_until_on', { date: new Date(until + 'T00:00:00').toLocaleDateString(FBX_LANG === 'en' ? 'en-GB' : 'bn-BD', { dateStyle: 'medium' }) }) : t('o_until_all');
+  // পরামর্শ (run-এর বাইরে; log-সংখ্যা বা status বদলালে আবার হিসাব)
+  if (thread && !running) {
+    const logs = await FBX_DB.getLogs(thread).catch(() => []);
+    const rk = `${logs.length}|${sp}`;
+    if (rk !== recKey) { recKey = rk; rec = recommendSpeed(logs, sp); }
+  } else rec = null;
+  $('recUse').hidden = !rec;
   const pi = running && s.pace;
-  $('speedSub').textContent = pi && pi.m > 1.05 ? t('sp_live_slow', { m: pi.m.toFixed(1) }) : pi && pi.latMs ? t('sp_live', { ms: pi.latMs }) : t('sp_' + sp + '_sub');
+  $('speedSub').textContent = pi && pi.m > 1.05 ? t('sp_live_slow', { m: pi.m.toFixed(1) }) : pi && pi.latMs ? t('sp_live', { ms: pi.latMs }) : rec ? t(rec.why, { s: t('sp_' + rec.speed), n: rec.n }) : t('sp_' + sp + '_sub');
+  $('speedSub').classList.toggle('rec', !!rec);
   const canResume = stored > 0;
   $('resume').disabled = running || !!busy || !canResume;
   if (!canResume && $('resume').checked) $('resume').checked = false;
@@ -191,6 +199,37 @@ async function render() {
     $('media').textContent = `${ms.saved} / ${ms.failed} (${(ms.bytes / 1048576).toFixed(1)} MB)${pend}`;
   }
 }
+
+// ---- আগের run-এর log থেকে গতির পরামর্শ (খাঁটি function)
+// log 'start' দিয়ে run-গুলো ভাগ; শেষ ৩টা run দেখা হয়।
+//  R1 কোনো run-এ FB block (end-এর কারণে 'FB বাধা') → নিরাপদ (সবচেয়ে কড়া)
+//  R2 শেষ run-এ আটকে reload (stall-reload) বা ≥৩ বার সাড়া নেই (stall) → এক ধাপ ধীর
+//  R3 শেষ run নিরাপদ গতিতে done, stall ০ → স্বাভাবিক-এ যাওয়া যায় (এক ধাপ দ্রুত)
+// পরামর্শ এখনকার গতির সমান হলে null।
+const SPEEDS = ['safe', 'balanced', 'fast'];
+function recommendSpeed(logs, current) {
+  const runs = [];
+  for (const l of logs || []) {
+    if (l.kind === 'start') runs.push({ speed: (l.detail && l.detail.args && l.detail.args.pace && l.detail.args.pace.speed) || null, ev: [] });
+    else if (runs.length) runs[runs.length - 1].ev.push(l);
+  }
+  const recent = runs.slice(-3);
+  if (!recent.length) return null;
+  const isBlock = (e) => e.kind === 'end' && /FB বাধা/.test(String(e.detail || ''));
+  let rec = null;
+  if (recent.some((r) => r.ev.some(isBlock))) rec = { speed: 'safe', why: 'rc_block' };
+  else {
+    const last = recent[recent.length - 1];
+    const stalls = last.ev.filter((e) => e.kind === 'stall').length;
+    const stallReloads = last.ev.filter((e) => e.kind === 'stall-reload').length;
+    const done = last.ev.some((e) => e.kind === 'end' && /^done/.test(String(e.detail || '')));
+    const sp = last.speed || current;
+    if (stallReloads || stalls >= 3) rec = { speed: SPEEDS[Math.max(0, SPEEDS.indexOf(sp) - 1)], why: 'rc_stall', n: stalls + stallReloads };
+    else if (done && sp === 'safe' && stalls === 0) rec = { speed: 'balanced', why: 'rc_clean' };
+  }
+  return rec && rec.speed !== current ? rec : null;
+}
+let rec = null, recKey = '';
 
 // ---- Start-এর আগে cross-check (preflight)
 // block = শুরু করলে কিছুই হবে না বা ক্ষতি → শুরু নয়; warns = ঝুঁকি → একবার দেখিয়ে, আবার Start চাপলে তবু শুরু।
@@ -281,6 +320,7 @@ function setBusy(kind) {
   };
   $('until').onchange = () => setUntil($('until').value);
   $('untilClear').onclick = () => setUntil('');
+  $('recUse').onclick = async () => { if (!rec) return; saved = await FBX_patchSettings({ speed: rec.speed }); recKey = ''; render(); };
   for (const b of document.querySelectorAll('[data-speed]')) {
     b.onclick = async () => { if (b.disabled) return; saved = await FBX_patchSettings({ speed: b.dataset.speed }); render(); };
   }
