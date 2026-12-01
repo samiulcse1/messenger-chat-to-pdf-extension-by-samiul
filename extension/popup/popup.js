@@ -226,7 +226,26 @@ async function preflight(args, ctx) {
   if ((args.fetchPhotos || args.fetchVoice) && ctx.freeBytes != null && ctx.freeBytes < 1024 ** 3) warns.push('pf_disk');
   return { warns };
 }
-let pfConfirm = 0; // সতর্কবার্তা দেখানোর সময়; ১৫s-এর মধ্যে আবার Start = তবু শুরু
+// ছোট নিশ্চিতকরণ popup: ঝুঁকিগুলো লাল লেখায়; "তবু শুরু" → true, বাতিল/Esc/বাইরে click → false
+let pfOpen = null; // { warns, vars, done } — ভাষা বদলালে আবার লেখার জন্য
+function pfRender() {
+  if (!pfOpen) return;
+  $('pfList').replaceChildren(...pfOpen.warns.map((k) => { const li = document.createElement('li'); li.textContent = t(k, pfOpen.vars); return li; }));
+}
+function askPreflight(warns, vars) {
+  return new Promise((resolve) => {
+    const done = (ok) => { if (!pfOpen) return; pfOpen = null; $('pf').hidden = true; document.removeEventListener('keydown', onKey); resolve(ok); };
+    const onKey = (e) => { if (e.key === 'Escape') done(false); };
+    pfOpen = { warns, vars, done };
+    pfRender();
+    $('pf').hidden = false;
+    $('pfGo').onclick = () => done(true);
+    $('pfCancel').onclick = () => done(false);
+    $('pf').onclick = (e) => { if (e.target === $('pf')) done(false); };
+    document.addEventListener('keydown', onKey);
+    $('pfCancel').focus();
+  });
+}
 
 function setOffHint(id, n, key) {
   const em = $(id).parentElement.querySelector('em');
@@ -274,7 +293,7 @@ function setBusy(kind) {
   document.addEventListener('click', (e) => { if (!$('panel').hidden && !$('panel').contains(e.target)) { $('panel').hidden = true; $('gear').classList.remove('on'); } });
   document.querySelectorAll('[data-theme-pick]').forEach((b) => { b.onclick = async () => { await FBX_setTheme(b.dataset.themePick); markTheme(b.dataset.themePick); }; });
   for (const b of document.querySelectorAll('.lang button')) {
-    b.onclick = async () => { await FBX_setLang(b.dataset.lang); FBX_applyI18n(); if (warnKey) warn(warnKey, warnVars); render(); };
+    b.onclick = async () => { await FBX_setLang(b.dataset.lang); FBX_applyI18n(); if (warnKey) warn(warnKey, warnVars); pfRender(); render(); };
   }
 
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -314,13 +333,11 @@ function setBusy(kind) {
     let freeBytes = null;
     try { const e = await navigator.storage.estimate(); if (e && e.quota) freeBytes = e.quota - (e.usage || 0); } catch { /* */ }
     const pf = await preflight(args, { lastNote: last && last.thread === thread ? last.note : null, freeBytes });
-    if (pf.warns.length && Date.now() - pfConfirm > 15000) {
-      pfConfirm = Date.now();
-      warn('pf_list', { list: pf.warns.map((k) => t(k, { gb: freeBytes != null ? (freeBytes / 1024 ** 3).toFixed(1) : '?' })).join(' ') });
-      setBusy(null); return;
+    if (pf.warns.length) {
+      setBusy(null);
+      if (!(await askPreflight(pf.warns, { gb: freeBytes != null ? (freeBytes / 1024 ** 3).toFixed(1) : '?' }))) return;
+      setBusy('start');
     }
-    pfConfirm = 0;
-    if (warnKey === 'pf_list') warn(null);
     if (!(await send('status'))) { setBusy(null); return; } // engine আছে কিনা (না থাকলে inject)
     const r = await chrome.runtime.sendMessage({ from: 'popup', type: 'start', tabId: tab.id, thread, args });
     if (!r || !r.ok) { warn('w_startFail'); setBusy(null); }

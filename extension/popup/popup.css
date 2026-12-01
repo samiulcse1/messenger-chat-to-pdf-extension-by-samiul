@@ -43,6 +43,18 @@ h1 { font-size: 16px; margin: 0; letter-spacing: .2px; }
 .warn { margin: 10px 16px 0; background: var(--warn-tint); border: 1px solid var(--warn-line); color: var(--warn); border-radius: 12px; padding: 9px 10px 9px 12px; font-size: 12.5px;
   display: flex; align-items: center; gap: 12px; }
 .warn[hidden] { display: none; }
+.pf { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(10, 14, 28, .38); }
+.pf[hidden] { display: none; }
+.pf-box { width: 340px; background: var(--surface); border: 1px solid var(--bad-line); border-radius: 14px; padding: 14px 16px 12px; box-shadow: 0 14px 40px rgba(0,0,0,.35); }
+.pf-title { font-weight: 700; font-size: 13px; color: var(--bad); margin-bottom: 6px; }
+.pf-list { margin: 0; padding: 0; list-style: none; }
+.pf-list li { color: var(--bad); font-size: 12px; line-height: 1.45; padding-left: 14px; position: relative; margin: 3px 0; }
+.pf-list li::before { content: "•"; position: absolute; left: 3px; }
+.pf-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.pf-btns button { border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.pf-no { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+.pf-yes { background: var(--bad); border: 1px solid var(--bad); color: #fff; }
+.pf-btns button:hover { filter: brightness(1.06); }
 .warn span { flex: 1; line-height: 1.4; }
 .btn-reload { flex: none; border: 0; border-radius: 999px; padding: 7px 14px; font: inherit; font-weight: 700; font-size: 12.5px; cursor: pointer; white-space: nowrap;
   color: var(--on-primary); background: linear-gradient(135deg, var(--primary), var(--primary-2)); box-shadow: 0 2px 6px var(--shadow-2); }

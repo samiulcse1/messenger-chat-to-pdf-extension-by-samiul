@@ -52,6 +52,15 @@
     <button id="reload" class="btn-reload" data-i18n="b_reload" data-i18n-title="reload_hint" hidden></button>
   </div>
 
+  <!-- Start-এর আগে ঝুঁকি থাকলে ছোট নিশ্চিতকরণ: লাল লেখা + বাতিল / তবু শুরু -->
+  <div id="pf" class="pf" hidden>
+    <div class="pf-box" role="alertdialog" aria-modal="true" aria-labelledby="pfTitle">
+      <div id="pfTitle" class="pf-title" data-i18n="pf_title"></div>
+      <ul id="pfList" class="pf-list"></ul>
+      <div class="pf-btns"><button id="pfCancel" class="pf-no" data-i18n="pf_cancel"></button><button id="pfGo" class="pf-yes" data-i18n="pf_go"></button></div>
+    </div>
+  </div>
+
   <div class="cols">
     <section class="stats">
       <div class="sec wide2" data-i18n="sec_progress"></div>

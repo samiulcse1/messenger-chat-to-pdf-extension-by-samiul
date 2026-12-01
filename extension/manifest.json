@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ChatKeep – Chat History to PDF",
   "short_name": "ChatKeep",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "description": "Save a full chat history from facebook.com/messages as one detailed PDF: exact times, replies, reactions, photos. 100% local.",
   "minimum_chrome_version": "111",
   "permissions": ["storage", "downloads", "unlimitedStorage", "power", "scripting", "debugger", "alarms"],
