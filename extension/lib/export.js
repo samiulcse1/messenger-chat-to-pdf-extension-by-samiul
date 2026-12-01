@@ -75,7 +75,7 @@ function FBX_buildExport(meta, messages, mediaMeta, runLog = [], ctx = {}) {
   return {
     format: 'fbx-chat',
     formatVersion: 1,
-    exporter: 'Messenger Chat Exporter ' + chrome.runtime.getManifest().version,
+    exporter: 'ChatKeep ' + chrome.runtime.getManifest().version,
     exportedAt: new Date().toISOString(),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     thread,

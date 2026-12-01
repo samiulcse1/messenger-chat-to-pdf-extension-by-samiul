@@ -1,8 +1,8 @@
-# Messenger Chat → PDF
+# ChatKeep – Chat History to PDF
 
 A Chrome extension (Manifest V3) that exports an entire Facebook Messenger conversation, including text, photos, stickers, emoji, voice notes, videos, replies, reactions and exact timestamps, into **one** searchable, Messenger-styled PDF.
 
-> **Status:** 🚧 Beta (v0.11). All planned features are built. Capture and media have been verified on live chats (including end-to-end encrypted ones); the reload guard and the full PDF pipeline still need a long real-world run.
+> **Status:** 🚧 Beta (v0.12): preparing for the Chrome Web Store as **ChatKeep**. All planned features are built. Capture and media have been verified on live chats (including end-to-end encrypted ones); the reload guard and the full PDF pipeline still need a long real-world run.
 
 ---
 
@@ -42,7 +42,7 @@ This project focuses on four things: **completeness**, **stability over long run
 
 **Interface**
 - English / বাংলা, switchable
-- Six soft, low-contrast themes: Pearl Navy (default), Sage, Mist, Dusty Rose, Warm Taupe, Soft Iris, chosen from the ⚙ panel
+- Six rich premium themes: Royal Navy (default), Emerald, Ocean Slate, Royal Wine, Espresso, Amethyst, chosen from the ⚙ panel
 - **100% local**: nothing is sent to any server
 
 ## How it works (short)

@@ -245,7 +245,7 @@
     const granted = await chrome.permissions.request({ permissions: ['debugger'] }).catch(() => false);
     if (!granted || !chrome.debugger) { progress(t('p_noperm')); setTimeout(() => window.print(), 800); return; }
     const day = new Date().toISOString().slice(0, 10);
-    const pdfName = safe(`Messenger chat - ${document.getElementById('tbTitle').textContent} - ${day}`) + '.pdf';
+    const pdfName = safe(`Chat - ${document.getElementById('tbTitle').textContent} - ${day}`) + '.pdf';
     btn.disabled = true;
     const tab = await chrome.tabs.getCurrent();
     const target = { tabId: tab.id };
@@ -298,8 +298,8 @@
         att = await attachFiles(out);
       }
       out.setTitle(document.title);
-      out.setSubject('Messenger chat export');
-      out.setCreator('Messenger Chat Exporter ' + chrome.runtime.getManifest().version);
+      out.setSubject('Chat history export');
+      out.setCreator('ChatKeep ' + chrome.runtime.getManifest().version);
       out.setProducer('pdf-lib + Chrome print engine');
       out.setCreationDate(new Date());
 
