@@ -1,7 +1,7 @@
 // দুই ভাষা (English / বাংলা) — popup আর viewer দুজনেই ব্যবহার করে। ভাষা মনে থাকে storage.local settings.lang-এ।
 const FBX_I18N = {
   bn: {
-    appName: 'Messenger Chat Exporter',
+    appName: 'ChatKeep',
     tagline: 'পুরো conversation, একটা সুন্দর PDF-এ',
     st_idle: 'প্রস্তুত', st_running: 'চলছে…', st_done: 'শেষ ✓', st_stalled: 'থেমে আছে', st_stopped: 'থামানো', st_error: 'সমস্যা',
     s_stored: 'জমা message', s_batches: 'batch', s_oldest: 'সবচেয়ে পুরোনো', s_newest: 'সবচেয়ে নতুন',
@@ -15,6 +15,7 @@ const FBX_I18N = {
     eta_left: 'আনুমানিক {d} বাকি', eta_rate: '{n} msg/মিনিট', eta_min: '{m} মিনিট', eta_hr: '{h} ঘণ্টা {m} মিনিট', eta_lt1: '১ মিনিটের কম',
     o_off_voice: 'আগের run-এ {n}টা voice তোলা হয়নি (তখন বন্ধ ছিল)। চালু করে নতুন run দিলে যোগ হবে', o_off_photo: 'আগের run-এ {n}টা ছবি/video তোলা হয়নি (তখন বন্ধ ছিল)। চালু করে নতুন run দিলে যোগ হবে',
     o_off_resume: '⚠ চালু থাকলে আগে তোলা অংশ দ্রুত পার হয়, তাই বাদ পড়া voice/ছবি আসবে না। ওগুলো চাইলে এটা বন্ধ করুন',
+    g_noperm: '⚠ অনুমতি নেই', p_noperm: 'স্বয়ংক্রিয় PDF-এর জন্য Chrome-এর অনুমতি দেওয়া হয়নি, তাই print dialog খুলছে: Destination = "Save as PDF", More settings → Background graphics ✓।', o_guard_perm: 'চালু করলে Chrome একবারের জন্য অনুমতি চাইবে (page debugger) — শুধু এই tab-এ reload আটকাতে লাগে',
     g_canceled_t: 'উপরের হলুদ bar-এ Cancel চাপায় সুরক্ষা বন্ধ হয়ে গেছে; Stop → আবার Start দিলে ফিরবে', g_on: '✓ চালু', g_fail: '⚠ চালু হয়নি', g_canceled: '⚠ bar বন্ধ',
     pf_list: '{list} — ঠিক থাকলে আবার Start চাপুন।', pf_blocked: 'আগের run-এ FB বাধা দিয়েছিল; গতি "নিরাপদ" করা ভালো।', pf_voiceFast: 'Voice চালু থাকলে "দ্রুত" গতিতে কিছু voice ফসকাতে পারে; "স্বাভাবিক" ভালো।', pf_disk: 'Disk-এ মাত্র {gb} GB খালি; ছবি/voice জমাতে জায়গা কম পড়তে পারে।',
     pl_new: 'নতুন থেকে', pl_resume: 'থামার জায়গা থেকে', pl_guard: 'সুরক্ষা',
@@ -46,7 +47,7 @@ const FBX_I18N = {
     v_compress: 'PDF হালকা করো', v_compress_t: 'বড় ছবি PDF-এ ১৬০০px JPEG হিসেবে বসে — PDF অনেক হালকা হয়, ছবির মান সামান্য কমে',
     v_pdf: 'PDF download', v_loading: 'লোড হচ্ছে…', v_loadingMedia: 'media লোড হচ্ছে…',
     c_sub: 'Messenger conversation', c_people: 'অংশগ্রহণকারী', c_period: 'সময়কাল', c_total: 'মোট message', c_media: 'ছবি / voice / video', c_missing: 'পাওয়া যায়নি', c_export: 'তৈরি',
-    c_messages: 'Message', c_photos: 'ছবি', c_voice: 'Voice', c_video: 'Video', c_days: '{n} দিন', c_from: 'শুরু', c_to: 'শেষ', c_made: '{time}-এ তৈরি · Messenger Chat Exporter {v}',
+    c_messages: 'Message', c_photos: 'ছবি', c_voice: 'Voice', c_video: 'Video', c_days: '{n} দিন', c_from: 'শুরু', c_to: 'শেষ', c_made: '{time}-এ তৈরি · ChatKeep {v}',
     m_missingTitle: 'পাওয়া যায়নি এমন media', m_missingSub: 'এগুলো capture-এর সময় নামানো যায়নি। Chat-এ ওই জায়গায় আবার run দিলে যোগ হতে পারে।', m_time: 'সময়', m_who: 'কে', m_kind: 'ধরন',
     p_print: 'PDF: ভাগ {k}/{n} print হচ্ছে…', p_merge: 'PDF: ভাগ {k}/{n} জোড়া হচ্ছে ({mb})…', p_links: 'PDF: link, bookmark আর page নম্বর বসছে…',
     p_attach: 'PDF: voice/video/chat.json ভেতরে বসছে…', p_attachN: 'file ভেতরে বসছে: {n} ({mb})', p_save: 'PDF: file তৈরি হচ্ছে…',
@@ -54,7 +55,7 @@ const FBX_I18N = {
     p_fallback: 'স্বয়ংক্রিয় PDF হয়নি ({err})। Print dialog খুলছে: Destination = "Save as PDF", More settings → Background graphics ✓।', p_error: 'PDF বানাতে সমস্যা: {err}',
   },
   en: {
-    appName: 'Messenger Chat Exporter',
+    appName: 'ChatKeep',
     tagline: 'Your entire conversation, in one beautiful PDF',
     st_idle: 'Ready', st_running: 'Running…', st_done: 'Done ✓', st_stalled: 'Stalled', st_stopped: 'Stopped', st_error: 'Error',
     s_stored: 'Messages saved', s_batches: 'Batches', s_oldest: 'Oldest', s_newest: 'Newest',
@@ -68,6 +69,7 @@ const FBX_I18N = {
     eta_left: 'about {d} left', eta_rate: '{n} msg/min', eta_min: '{m} min', eta_hr: '{h} h {m} min', eta_lt1: 'under a minute',
     o_off_voice: '{n} voice notes were skipped last time (it was off). Turn on and start a new run to add them', o_off_photo: '{n} photos/videos were skipped last time (it was off). Turn on and start a new run to add them',
     o_off_resume: '⚠ When on, the part already captured is passed quickly, so skipped voice/photos won\'t be added. Turn this off to get them',
+    g_noperm: '⚠ no permission', p_noperm: 'Chrome permission for the automatic PDF was not given, so the print dialog is opening: Destination = "Save as PDF", More settings → Background graphics ✓.', o_guard_perm: 'Turning it on asks Chrome once for permission (page debugger) — only used to stop reloads in this tab',
     g_canceled_t: 'The yellow bar was cancelled, so protection is off; Stop → Start again to restore it', g_on: '✓ active', g_fail: '⚠ not active', g_canceled: '⚠ bar closed',
     pf_list: '{list} — if that is fine, press Start again.', pf_blocked: 'Facebook blocked the last run; Speed "Safe" is recommended.', pf_voiceFast: 'With voice on, "Fast" can miss some voice notes; "Balanced" is better.', pf_disk: 'Only {gb} GB free on disk; photos/voice may run out of space.',
     pl_new: 'From newest', pl_resume: 'From where it stopped', pl_guard: 'Guard',
@@ -98,7 +100,7 @@ const FBX_I18N = {
     v_compress: 'Lighter PDF', v_compress_t: 'Large photos go into the PDF as 1600px JPEG — much smaller file, slightly lower quality',
     v_pdf: 'Download PDF', v_loading: 'Loading…', v_loadingMedia: 'Loading media…',
     c_sub: 'Messenger conversation', c_people: 'Participants', c_period: 'Period', c_total: 'Messages', c_media: 'Photos / voice / video', c_missing: 'missing', c_export: 'Created',
-    c_messages: 'Messages', c_photos: 'Photos', c_voice: 'Voice', c_video: 'Video', c_days: '{n} days', c_from: 'From', c_to: 'To', c_made: 'Created {time} · Messenger Chat Exporter {v}',
+    c_messages: 'Messages', c_photos: 'Photos', c_voice: 'Voice', c_video: 'Video', c_days: '{n} days', c_from: 'From', c_to: 'To', c_made: 'Created {time} · ChatKeep {v}',
     m_missingTitle: 'Media that could not be saved', m_missingSub: 'These could not be downloaded during capture. Running again over that part of the chat may add them.', m_time: 'Time', m_who: 'From', m_kind: 'Type',
     p_print: 'PDF: printing part {k}/{n}…', p_merge: 'PDF: merging part {k}/{n} ({mb})…', p_links: 'PDF: adding links, bookmarks and page numbers…',
     p_attach: 'PDF: embedding voice/video/chat.json…', p_attachN: 'Embedding files: {n} ({mb})', p_save: 'PDF: writing file…',

@@ -7,6 +7,8 @@ let busy = null; // 'start' | 'stop' — status বদলানো পর্য�
 let resumeTouched = false; // user নিজে switch বদলালে আর auto নয
 const RUN_OPTS = ['fetchPhotos', 'fetchVoice', 'guard']; // run শুরুর সময় engine-এ যায়
 let saved = null; // storage-এর settings (run শেষে switch-এ ফেরত)
+let hasDbg = false; // debugger অনুমতি (Reload সুরক্ষার জন্য; ঐচ্ছিক)
+const effective = (id) => (id === 'guard' ? !!(saved && saved.guard && hasDbg) : !!(saved && saved[id]));
 let off = null, offAt = 0, offKey = ''; // সংগ্রহ বন্ধ থাকায় বাদ পড়া media (DB থেকে, ৩০s cache)
 
 function threadFromUrl(u) {
@@ -109,14 +111,14 @@ async function renderNow() {
   if (runRec && runArgs && runArgs.guard) {
     const ok = !!runRec.debugger;
     gs.hidden = false; gs.className = 'gst ' + (ok ? 'ok' : 'bad');
-    gs.textContent = ok ? t('g_on') : (runRec.guardErr === 'canceled_by_user' ? t('g_canceled') : t('g_fail'));
+    gs.textContent = ok ? t('g_on') : (runRec.guardErr === 'canceled_by_user' ? t('g_canceled') : runRec.guardErr === 'no-permission' ? t('g_noperm') : t('g_fail'));
     gs.title = runRec.guardErr === 'canceled_by_user' ? t('g_canceled_t') : (runRec.guardErr || '');
   } else gs.hidden = true;
   for (const id of RUN_OPTS) {
     $(id).disabled = running || !!busy;
     $(id).title = running ? t('o_locked') : ''; // কেন বদলানো যাচ্ছে না
     if (runArgs && typeof runArgs[id] === 'boolean') $(id).checked = runArgs[id];
-    else if (!running && saved) $(id).checked = saved[id];
+    else if (!running && saved) $(id).checked = effective(id);
   }
   $('optLock').hidden = !running;
   document.querySelector('.side').classList.toggle('locked', running); // চলার সময় ব্যাখ্যা হালকা (লুকানো নয়: উচ্চতা স্থির থাকে)
@@ -150,6 +152,9 @@ async function renderNow() {
   if (!thread || stored === 0) off = null;
   setOffHint('fetchVoice', off && off.voice, 'o_off_voice');
   setOffHint('fetchPhotos', off && off.photo, 'o_off_photo');
+  // Reload সুরক্ষা: অনুমতি না থাকলে কী হবে তা জানানো
+  const gEm = $('guard').parentElement.querySelector('em');
+  gEm.textContent = !hasDbg && !running ? t('o_guard_perm') : t('o_guard_sub');
   // cross-check: চালু করা হয়েছে, কিন্তু resume চালু → বাদ পড়া অংশ (নতুন দিক) দ্রুত পার হবে, media আসবে না
   const offNow = off && ((off.voice && $('fetchVoice').checked) || (off.photo && $('fetchPhotos').checked));
   // (আলাদা box নয় — resume-এর নিচের লেখাতেই, যাতে popup লম্বা না হয়)
@@ -257,7 +262,7 @@ function setBusy(kind) {
     const d = FBX_defaultSettings(), patch = {};
     for (const k of FBX_RUN_KEYS) patch[k] = d[k];
     saved = await FBX_patchSettings(patch);
-    for (const id of RUN_OPTS) $(id).checked = saved[id];
+    for (const id of RUN_OPTS) $(id).checked = effective(id);
     FBX_settingsIssues = []; showCheck();
     $('setCheck').textContent = t('set_done');
     render();
@@ -280,9 +285,20 @@ function setBusy(kind) {
 
   // settings মনে রাখা (lib/settings.js: ধরন যাচাই, migrate, ক্রমে লেখা)
   saved = await FBX_getSettings();
+  hasDbg = await chrome.permissions.contains({ permissions: ['debugger'] }).catch(() => false);
   for (const id of RUN_OPTS) {
-    $(id).checked = saved[id];
-    $(id).onchange = async () => { saved = await FBX_patchSettings({ [id]: $(id).checked }); };
+    $(id).checked = effective(id);
+    $(id).onchange = async () => {
+      const on = $(id).checked;
+      if (id === 'guard' && on && !hasDbg) {
+        // click-এর gesture থাকতেই অনুমতি চাওয়া (আগে await নয়); আগে setting লিখে রাখা, popup বন্ধ হলেও হারায় না
+        const req = chrome.permissions.request({ permissions: ['debugger'] });
+        FBX_patchSettings({ guard: true });
+        hasDbg = await req.catch(() => false);
+        if (!hasDbg) { $(id).checked = false; saved = await FBX_patchSettings({ guard: false }); return; }
+      }
+      saved = await FBX_patchSettings({ [id]: on });
+    };
   }
   $('recUse').onclick = async () => { if (!rec) return; saved = await FBX_patchSettings({ speed: rec.speed }); recKey = ''; render(); };
   for (const b of document.querySelectorAll('[data-speed]')) {

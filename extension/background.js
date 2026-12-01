@@ -88,9 +88,12 @@ async function sendToEngine(tabId, cmd, args) {
 
 // debugger: FB-এর reload-এর সময় beforeunload dialog এলে নিজে "থাকুন" (accept:false) চাপে
 // ফেরত: null = ঠিক আছে, নাহলে কারণ (popup-এ দেখানো হয়)
+// debugger permission না থাকলে (Chrome-এ 'debugger' optional হতে পারে না, তাই সাধারণত থাকে) guard চলে না, বাকি সব চলে
 let lastAttachErr = null;
 async function attachDebugger(tabId) {
   lastAttachErr = null;
+  if (!chrome.debugger) { lastAttachErr = 'no-permission'; return false; }
+  bindDebugger();
   try {
     await chrome.debugger.attach({ tabId }, '1.3');
   } catch (e) {
@@ -103,6 +106,7 @@ async function attachDebugger(tabId) {
   return true;
 }
 async function detachDebugger(tabId) {
+  if (!chrome.debugger) return;
   try { await chrome.debugger.detach({ tabId }); } catch { /* */ }
 }
 
@@ -172,6 +176,10 @@ async function resumeRun(tabId) {
   log(r, 'resume-failed', 'engine সাড়া দেয়নি');
 }
 
+let debuggerBound = false;
+function bindDebugger() {
+  if (debuggerBound || !chrome.debugger) return;
+  debuggerBound = true;
 chrome.debugger.onEvent.addListener(async (src, method, params) => {
   const tabId = src.tabId;
   if (method === 'Page.javascriptDialogOpening' && params.type === 'beforeunload') {
@@ -190,6 +198,10 @@ chrome.debugger.onDetach.addListener(async (src, reason) => {
   const r = await updateRun(src.tabId, (x) => { x.debugger = false; x.guardErr = reason === 'canceled_by_user' ? 'canceled_by_user' : 'detached: ' + reason; });
   if (r) log(r, 'debugger-detached', reason); // user হলুদ bar-এ Cancel চাপলে
 });
+}
+bindDebugger();
+// popup/viewer-এ অনুমতি দিলে এখানেও সঙ্গে সঙ্গে
+chrome.permissions.onAdded.addListener(() => bindDebugger());
 
 // reload/crash ধরা
 chrome.tabs.onUpdated.addListener(async (tabId, info) => {

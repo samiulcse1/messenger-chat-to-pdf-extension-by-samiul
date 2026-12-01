@@ -241,6 +241,9 @@
 
   window.FBX_makePdf = async function () {
     const btn = document.getElementById('makePdf');
+    // debugger অনুমতি নিশ্চিত করা (manifest-এ আছে, তাই সাধারণত prompt ছাড়াই true; না থাকলে print dialog)
+    const granted = await chrome.permissions.request({ permissions: ['debugger'] }).catch(() => false);
+    if (!granted || !chrome.debugger) { progress(t('p_noperm')); setTimeout(() => window.print(), 800); return; }
     const day = new Date().toISOString().slice(0, 10);
     const pdfName = safe(`Messenger chat - ${document.getElementById('tbTitle').textContent} - ${day}`) + '.pdf';
     btn.disabled = true;

@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "Messenger Chat Exporter",
+  "name": "ChatKeep – Chat History to PDF",
+  "short_name": "ChatKeep",
   "version": "0.11.0",
-  "description": "Export one Messenger chat's full history (exact time, sender, reply, edit/unsent) to chat.json, with reactions, images, videos and voice notes saved locally. Runs locally, nothing is sent anywhere.",
+  "description": "Save a full chat history from facebook.com/messages as one detailed PDF: exact times, replies, reactions, photos. 100% local.",
   "minimum_chrome_version": "111",
   "permissions": ["storage", "downloads", "unlimitedStorage", "power", "scripting", "debugger", "alarms"],
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "host_permissions": ["https://www.facebook.com/*", "https://www.messenger.com/*", "https://*.fbcdn.net/*", "https://*.fbsbx.com/*"],
   "background": { "service_worker": "background.js" },
-  "action": { "default_popup": "popup/popup.html", "default_title": "Messenger Chat Exporter" },
+  "action": { "default_popup": "popup/popup.html", "default_title": "ChatKeep – Chat History to PDF", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" } },
   "content_scripts": [
     {
       "matches": ["https://www.facebook.com/*", "https://www.messenger.com/*"],
