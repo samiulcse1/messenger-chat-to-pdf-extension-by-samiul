@@ -120,7 +120,16 @@ async function render() {
   if (!resumeTouched && !running && !busy) $('resume').checked = !!(mine && stored > 0 && ['stopped', 'stalled', 'error'].includes(st));
   // cross-check: resume চালু হলে কোথা থেকে চলবে তা দেখানো (DB-র সবচেয়ে পুরোনো message)
   // চলার সময় switch বদলালে কাজ হয় না (engine শুরুতেই নেয়) → lock, আর এই run আসলে যা দিয়ে চলছে তাই দেখাও
-  const runArgs = running ? (((await chrome.storage.session.get('runs')).runs || {})[tab.id] || {}).args : null;
+  const runRec = running ? ((await chrome.storage.session.get('runs')).runs || {})[tab.id] || null : null;
+  const runArgs = runRec ? runRec.args : null;
+  // guard আসলে চালু হয়েছে কিনা (debugger attach-এর ফল)
+  const gs = $('guardState');
+  if (runRec && runArgs && runArgs.guard) {
+    const ok = !!runRec.debugger;
+    gs.hidden = false; gs.className = 'gst ' + (ok ? 'ok' : 'bad');
+    gs.textContent = ok ? t('g_on') : (runRec.guardErr === 'canceled_by_user' ? t('g_canceled') : t('g_fail'));
+    gs.title = runRec.guardErr || '';
+  } else gs.hidden = true;
   for (const id of RUN_OPTS) {
     $(id).disabled = running || !!busy;
     if (runArgs && typeof runArgs[id] === 'boolean') $(id).checked = runArgs[id];

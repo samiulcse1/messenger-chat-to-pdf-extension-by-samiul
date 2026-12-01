@@ -87,13 +87,19 @@ async function sendToEngine(tabId, cmd, args) {
 }
 
 // debugger: FB-এর reload-এর সময় beforeunload dialog এলে নিজে "থাকুন" (accept:false) চাপে
+// ফেরত: null = ঠিক আছে, নাহলে কারণ (popup-এ দেখানো হয়)
+let lastAttachErr = null;
 async function attachDebugger(tabId) {
+  lastAttachErr = null;
   try {
     await chrome.debugger.attach({ tabId }, '1.3');
   } catch (e) {
-    if (!/already attached/i.test(String(e && e.message))) return false;
+    const m = String(e && e.message || e);
+    if (!/already attached/i.test(m)) { lastAttachErr = m.slice(0, 160); return false; }
   }
-  try { await chrome.debugger.sendCommand({ tabId }, 'Page.enable'); } catch { /* */ }
+  try { await chrome.debugger.sendCommand({ tabId }, 'Page.enable'); } catch (e) {
+    lastAttachErr = 'Page.enable: ' + String(e && e.message || e).slice(0, 120); return false; // dialog ধরা যাবে না
+  }
   return true;
 }
 async function detachDebugger(tabId) {
@@ -127,8 +133,8 @@ async function startRun(tabId, thread, args) {
   await saveRuns(runs);
   if (args.guard) {
     const ok = await attachDebugger(tabId);
-    await updateRun(tabId, (r) => { r.debugger = ok; });
-    if (!ok) log(runs[tabId], 'guard-failed', 'debugger attach হয়নি');
+    await updateRun(tabId, (r) => { r.debugger = ok; r.guardErr = ok ? null : lastAttachErr; });
+    if (!ok) log(runs[tabId], 'guard-failed', lastAttachErr || 'debugger attach হয়নি');
   }
   await applyKeepAlive();
   log(runs[tabId], 'start', { args, resumes: runs[tabId].resumes });
@@ -153,7 +159,11 @@ async function resumeRun(tabId) {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   if (!tab || !(tab.url || '').includes(r.thread)) { log(r, 'resume-skip', 'tab-এ আর এই chat নেই'); await endRun(tabId, 'chat changed'); return; }
   const oldest = await FBX_DB.oldestTs(r.thread).catch(() => null);
-  if (r.args.guard) { await attachDebugger(tabId); await updateRun(tabId, (x) => { x.debugger = true; }); }
+  if (r.args.guard) { // cross-check: আগে attach ব্যর্থ হলেও 'চালু' ধরে নেওয়া হতো — এখন আসল ফল
+    const ok = await attachDebugger(tabId);
+    await updateRun(tabId, (x) => { x.debugger = ok; x.guardErr = ok ? null : lastAttachErr; });
+    if (!ok) log(r, 'guard-failed', lastAttachErr);
+  }
   const args = { ...r.args, fromBottom: true, resumeBeforeMs: oldest, resumed: r.resumes };
   log(r, 'resume', { oldest, resumes: r.resumes });
   // FB পুরো load হওয়া পর্যন্ত অপেক্ষা, তারপর কয়েকবার চেষ্টা
@@ -179,7 +189,7 @@ chrome.debugger.onEvent.addListener(async (src, method, params) => {
   }
 });
 chrome.debugger.onDetach.addListener(async (src, reason) => {
-  const r = await updateRun(src.tabId, (x) => { x.debugger = false; });
+  const r = await updateRun(src.tabId, (x) => { x.debugger = false; x.guardErr = reason === 'canceled_by_user' ? 'canceled_by_user' : 'detached: ' + reason; });
   if (r) log(r, 'debugger-detached', reason); // user হলুদ bar-এ Cancel চাপলে
 });
 
