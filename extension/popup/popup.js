@@ -7,6 +7,7 @@ let busy = null; // 'start' | 'stop' — status বদলানো পর্য�
 let resumeTouched = false; // user নিজে switch বদলালে আর auto নয
 const RUN_OPTS = ['fetchPhotos', 'fetchVoice', 'guard']; // run শুরুর সময় engine-এ যায়
 let saved = null; // storage-এর settings (run শেষে switch-এ ফেরত)
+let off = null, offAt = 0, offKey = ''; // সংগ্রহ বন্ধ থাকায় বাদ পড়া media (DB থেকে, ৩০s cache)
 
 function threadFromUrl(u) {
   try {
@@ -145,6 +146,21 @@ async function render() {
     const ots = await FBX_DB.oldestTs(thread).catch(() => null);
     $('resumeSub').textContent = ots ? t('o_resume_from', { date: fmt(ots) }) : t('o_resume_sub');
   } else $('resumeSub').textContent = t(canResume ? 'o_resume_sub' : 'o_resume_none');
+  // বাদ পড়া voice/ছবি: গোনা (run-এর বাইরে; stored বা status বদলালে বা ৩০s পরপর আবার)
+  const offK = `${stored}|${st}`;
+  if (thread && !running && stored > 0 && (offK !== offKey || Date.now() - offAt > 30000)) {
+    offKey = offK; offAt = Date.now();
+    off = await FBX_DB.offStats(thread).catch(() => null);
+  }
+  if (!thread || stored === 0) off = null;
+  setOffHint('fetchVoice', off && off.voice, 'o_off_voice');
+  setOffHint('fetchPhotos', off && off.photo, 'o_off_photo');
+  // cross-check: চালু করা হয়েছে, কিন্তু resume চালু → বাদ পড়া অংশ (নতুন দিক) দ্রুত পার হবে, media আসবে না
+  const offNow = off && ((off.voice && $('fetchVoice').checked) || (off.photo && $('fetchPhotos').checked));
+  // (আলাদা box নয় — resume-এর নিচের লেখাতেই, যাতে popup লম্বা না হয়)
+  const offClash = offNow && $('resume').checked && !running;
+  if (offClash) $('resumeSub').textContent = t('o_off_resume');
+  $('resumeSub').classList.toggle('off-hint', !!offClash);
   $('openViewer').disabled = !thread || stored === 0;
   $('clear').disabled = !thread || running || stored === 0;
   if (thread) {
@@ -152,6 +168,12 @@ async function render() {
     const pend = mine && s.mediaPending ? ` · ${t('left')} ${s.mediaPending}` : '';
     $('media').textContent = `${ms.saved} / ${ms.failed} (${(ms.bytes / 1048576).toFixed(1)} MB)${pend}`;
   }
+}
+
+function setOffHint(id, n, key) {
+  const em = $(id).parentElement.querySelector('em');
+  if (n) { em.textContent = t(key, { n: n.toLocaleString() }); em.classList.add('off-hint'); }
+  else if (em.classList.contains('off-hint')) { em.classList.remove('off-hint'); em.textContent = t(em.dataset.i18n); }
 }
 
 function setBusy(kind) {

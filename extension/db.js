@@ -125,6 +125,29 @@ const FBX_DB = (() => {
     }
   }
 
+  // সংগ্রহ বন্ধ থাকায় যে media নামানো হয়নি (status 'off'), ধরন অনুযায়ী + তাদের মধ্যে সবচেয়ে নতুন সময়।
+  // cursor দিয়ে এক এক করে (১৫ হাজার message-এও memory কম); popup শুধু run-এর বাইরে মাঝে মাঝে ডাকে।
+  async function offStats(thread) {
+    const db = await open();
+    const idx = db.transaction('messages').objectStore('messages').index('thread');
+    const out = { voice: 0, photo: 0, newestOffMs: null };
+    return new Promise((res, rej) => {
+      const c = idx.openCursor(IDBKeyRange.only(thread));
+      c.onsuccess = () => {
+        const cur = c.result;
+        if (!cur) { res(out); return; }
+        const m = cur.value;
+        for (const a of m.attachments || []) {
+          if (a.status !== 'off') continue;
+          if (a.kind === 'audio') out.voice++; else out.photo++;
+          if (m.timestampMs && (out.newestOffMs == null || m.timestampMs > out.newestOffMs)) out.newestOffMs = m.timestampMs;
+        }
+        cur.continue();
+      };
+      c.onerror = () => rej(c.error);
+    });
+  }
+
   // thread-এর সবচেয়ে পুরোনো message-এর সময় (system row-এর সময় null, তাই index-এ নেই)
   async function oldestTs(thread) {
     const db = await open();
@@ -164,5 +187,5 @@ const FBX_DB = (() => {
     await done(tx);
   }
 
-  return { putBatch, count, getThread, listThreads, clearThread, putMedia, mediaStats, mediaMeta, eachMedia, oldestTs, addLog, getLogs };
+  return { putBatch, count, getThread, listThreads, clearThread, putMedia, mediaStats, mediaMeta, eachMedia, oldestTs, offStats, addLog, getLogs };
 })();
