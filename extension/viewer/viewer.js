@@ -246,13 +246,15 @@ function freeBarHtml() {
   if (!DATA.limited) return '';
   return `<div id="freeBar" class="free-bar no-print">
     <div class="fb-text"><b>${esc(t('pr_bar', { n: DATA.messages.length.toLocaleString(), total: DATA.total.toLocaleString() }))}</b><span>${esc(DATA.lic && DATA.lic.expired ? t('pr_expired', { x: DATA.lic.x }) : t('pr_bar2'))}</span><span class="fb-plans">${esc(t('pr_plans'))}</span></div>
-    <a class="fb-buy" href="${FBX_BUY_URL}" target="_blank" rel="noopener">${esc(t('pr_buy'))}</a>
+    <div class="fb-cta"><a class="fb-buy" href="${FBX_BUY_URL}" target="_blank" rel="noopener">${esc(t('pr_buy'))}</a>
+      <div class="fb-mail">${esc(t('pr_mail'))} <b>${esc(FBX_SUPPORT_EMAIL)}</b> <button id="mailCopy">${esc(t('pr_copy'))}</button></div></div>
     <div class="fb-key"><input id="licKey" type="text" spellcheck="false" autocomplete="off" placeholder="${esc(t('pr_key_ph'))}"><button id="licGo">${esc(t('pr_activate'))}</button></div>
     <div id="licMsg" class="fb-msg"></div>
   </div>`;
 }
 function bindFreeBar() {
   if (!$('licGo')) return;
+  $('mailCopy').onclick = async () => { try { await navigator.clipboard.writeText(FBX_SUPPORT_EMAIL); $('mailCopy').textContent = t('pr_copied'); setTimeout(() => { $('mailCopy').textContent = t('pr_copy'); }, 1500); } catch { /* */ } };
   const go = async () => {
     const p = await FBX_setLicense($('licKey').value);
     $('licMsg').textContent = !p ? t('pr_bad') : p.expired ? t('pr_expired', { x: p.x }) : t('pr_ok_until', { x: p.x || '∞' });

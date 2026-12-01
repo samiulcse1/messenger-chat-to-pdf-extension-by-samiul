@@ -4,7 +4,8 @@
 // শুধু বিক্রেতার কাছে থাকা private key দিয়েই সঠিক key বানানো যায়; এখানে আছে শুধু public key।
 const FBX_FREE_LIMIT = 100; // free-তে viewer/PDF/chat.json-এ সবচেয়ে নতুন এতগুলো message
 // Premium নেওয়া: email-এ যোগাযোগ → বিক্রেতা token পাঠান → এখানে paste করলে মেয়াদ অনুযায়ী চালু
-const FBX_BUY_URL = 'mailto:samiulcse1@gmail.com?subject=' + encodeURIComponent('ChatKeep Premium') +
+const FBX_SUPPORT_EMAIL = 'samiulcse1@gmail.com'; // UI-তে লেখা থাকে (mail app না থাকলেও copy করা যায়)
+const FBX_BUY_URL = 'mailto:' + FBX_SUPPORT_EMAIL + '?subject=' + encodeURIComponent('ChatKeep Premium') +
   '&body=' + encodeURIComponent('Hi, I want ChatKeep Premium.\nPlan (1 month $5 / 3 months $10 / 1 year $20): \n');
 const FBX_LICENSE_PUB = { kty: 'EC', crv: 'P-256', x: 'fA5tSx9VBxwdTYGXmNKuvkxY0ygHJEhLpIhQLK6mJ34', y: 'nMzQtLnLt5a_ymyGLpduEO0mOK_0Cb17LtRms4L-8HU' };
 

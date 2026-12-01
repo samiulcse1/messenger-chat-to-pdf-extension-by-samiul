@@ -134,6 +134,10 @@ h3.day .tz { margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--a
 .fb-text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--ink); }
 .fb-text b { color: var(--accent-deep); font-size: 14px; }
 .fb-plans { font-weight: 700; color: var(--accent-deep); font-size: 12px; }
+.fb-cta { justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.fb-mail { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.fb-mail b { color: var(--ink); user-select: all; }
+.fb-mail button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 1px 8px; font: inherit; font-size: 11px; cursor: pointer; }
 .fb-buy { justify-self: end; text-decoration: none; font-weight: 800; padding: 8px 18px; border-radius: 999px; color: var(--on-accent); background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 2px 8px var(--shadow-2); white-space: nowrap; }
 .fb-key { grid-column: 1 / -1; display: flex; gap: 8px; }
 .fb-key input { flex: 1; min-width: 0; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; }

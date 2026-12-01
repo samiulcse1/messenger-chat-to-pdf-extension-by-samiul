@@ -232,6 +232,7 @@ function renderPremium() {
   $('premForm').hidden = on;
   $('premBuy').hidden = on;
   $('premRemove').hidden = !premium;
+  $('premMailRow').hidden = on;
   $('premPlans').hidden = on;
 }
 
@@ -300,6 +301,8 @@ function setBusy(kind) {
   await FBX_getSettings(); showCheck();
   premium = await FBX_getLicense();
   $('premBuy').href = FBX_BUY_URL;
+  $('premMail').textContent = FBX_SUPPORT_EMAIL;
+  $('premCopy').onclick = async () => { try { await navigator.clipboard.writeText(FBX_SUPPORT_EMAIL); $('premCopy').textContent = t('pr_copied'); setTimeout(() => { $('premCopy').textContent = t('pr_copy'); }, 1500); } catch { /* */ } };
   renderPremium();
   const premGo = async () => {
     const p = await FBX_setLicense($('premKey').value);

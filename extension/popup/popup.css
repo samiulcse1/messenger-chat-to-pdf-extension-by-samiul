@@ -130,6 +130,9 @@ h1 { font-size: 16px; margin: 0; letter-spacing: .2px; }
 .prem-row { display: flex; align-items: center; gap: 8px; }
 .prem-buy { text-decoration: none; font-weight: 800; font-size: 12px; padding: 5px 14px; border-radius: 999px; color: var(--on-accent); background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
 .prem-buy[hidden] { display: none; }
+.prem-mail { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.prem-mail b { color: var(--ink); user-select: all; }
+.prem-mail[hidden] { display: none; }
 .prem-msg { font-size: 11.5px; font-weight: 600; } .prem-msg.ok { color: var(--ok); } .prem-msg.bad { color: var(--bad); }
 .free-note { display: block; margin: 8px auto 0; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 700; color: var(--accent-deep); cursor: pointer; }
 .free-note[hidden] { display: none; }
