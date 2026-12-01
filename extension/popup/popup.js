@@ -5,6 +5,8 @@ let warnKey = null; // শেষ সতর্কবার্তা (ভাষা
 let warnVars = null;
 let busy = null; // 'start' | 'stop' — status বদলানো পর্যন্ত বোতামে spinner
 let resumeTouched = false; // user নিজে switch বদলালে আর auto নয
+const RUN_OPTS = ['fetchPhotos', 'fetchVoice', 'guard']; // run শুরুর সময় engine-এ যায়
+let saved = null; // storage-এর settings (run শেষে switch-এ ফেরত)
 
 function threadFromUrl(u) {
   try {
@@ -80,6 +82,14 @@ async function render() {
   // auto: আগের run থামানো/অসম্পূর্ণ আর data আছে → যেখানে থেমেছিল সেখান থেকে; নতুন → সবচেয়ে নতুন থেকে
   if (!resumeTouched && !running && !busy) $('resume').checked = !!(mine && stored > 0 && ['stopped', 'stalled', 'error'].includes(st));
   // cross-check: resume চালু হলে কোথা থেকে চলবে তা দেখানো (DB-র সবচেয়ে পুরোনো message)
+  // চলার সময় switch বদলালে কাজ হয় না (engine শুরুতেই নেয়) → lock, আর এই run আসলে যা দিয়ে চলছে তাই দেখাও
+  const runArgs = running ? (((await chrome.storage.session.get('runs')).runs || {})[tab.id] || {}).args : null;
+  for (const id of RUN_OPTS) {
+    $(id).disabled = running || !!busy;
+    if (runArgs && typeof runArgs[id] === 'boolean') $(id).checked = runArgs[id];
+    else if (!running && saved) $(id).checked = saved[id];
+  }
+  $('optLock').hidden = !running;
   const canResume = stored > 0;
   $('resume').disabled = running || !!busy || !canResume;
   if (!canResume && $('resume').checked) $('resume').checked = false;
@@ -129,10 +139,10 @@ function setBusy(kind) {
   else send('status');
 
   // settings মনে রাখা (lib/settings.js: ধরন যাচাই, migrate, ক্রমে লেখা)
-  const st = await FBX_getSettings();
-  for (const id of ['fetchPhotos', 'fetchVoice', 'guard']) {
-    $(id).checked = st[id];
-    $(id).onchange = () => FBX_patchSettings({ [id]: $(id).checked });
+  saved = await FBX_getSettings();
+  for (const id of RUN_OPTS) {
+    $(id).checked = saved[id];
+    $(id).onchange = async () => { saved = await FBX_patchSettings({ [id]: $(id).checked }); };
   }
   // Start/Stop background-এর মাধ্যমে (reload হলে resume, guard, log সব সেখানে)
   $('resume').onchange = () => { resumeTouched = true; };
