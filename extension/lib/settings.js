@@ -9,6 +9,7 @@ const FBX_SETTINGS_SCHEMA = {
   fetchVoice: { type: 'bool', def: false },
   guard: { type: 'bool', def: true },
   speed: { type: 'enum', values: ['safe', 'balanced', 'fast'], def: 'balanced' },
+  untilByChat: { type: 'map', of: 'date', def: {} }, // { thread: 'YYYY-MM-DD' } — এই তারিখের আগের message তোলা হবে না
 };
 
 // গতির profile → engine-এর আসল মান। ভিত্তি (probe-এ মাপা): FB প্রতি batch-এ ~১৫টা message দেয়,
@@ -22,11 +23,13 @@ const FBX_PACE = {
   balanced: { minDelay: 200, maxDelay: 500, timeoutMs: 10000, maxMisses: 4 },
   fast: { minDelay: 60, maxDelay: 180, timeoutMs: 8000, maxMisses: 4 },
 };
+// 'YYYY-MM-DD' → সেই দিনের স্থানীয় 00:00 (ms); খালি/ভুল → null
+function FBX_dateToMs(d) { if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null; const ms = Date.parse(d + 'T00:00:00'); return Number.isNaN(ms) ? null : ms; }
 function FBX_paceOf(speed) { return { ...(FBX_PACE[speed] || FBX_PACE.balanced), speed: FBX_PACE[speed] ? speed : 'balanced' }; }
 
 function FBX_defaultSettings() {
   const o = { _v: FBX_SETTINGS_VERSION };
-  for (const [k, s] of Object.entries(FBX_SETTINGS_SCHEMA)) o[k] = s.def;
+  for (const [k, s] of Object.entries(FBX_SETTINGS_SCHEMA)) o[k] = s.type === 'map' ? {} : s.def;
   return o;
 }
 
@@ -41,7 +44,15 @@ function FBX_checkValue(spec, v) {
     }
     case 'date': // 'YYYY-MM-DD' বা '' (খালি = নেই)
       return v === '' || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + 'T00:00:00'))) ? v : undefined;
-    case 'map': return v && typeof v === 'object' && !Array.isArray(v) ? v : undefined;
+    case 'map': {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+      const o = {};
+      for (const [k, x] of Object.entries(v)) { // প্রতিটা মানও যাচাই; খালি/ভুল মান বাদ
+        const y = FBX_checkValue({ type: spec.of }, x);
+        if (y !== undefined && y !== '' && /^[\w.-]{1,80}$/.test(k)) o[k] = y;
+      }
+      return o;
+    }
     default: return undefined;
   }
 }
@@ -62,9 +73,9 @@ function FBX_normalizeSettings(raw) {
     const v = FBX_checkValue(spec, src[k]);
     if (v === undefined) {
       if (k in src) issues.push(`${k}: invalid → default`);
-      out[k] = spec.def;
+      out[k] = spec.type === 'map' ? {} : spec.def;
     } else {
-      if (v !== src[k]) issues.push(`${k}: clamped`);
+      if (spec.type === 'map' ? JSON.stringify(v) !== JSON.stringify(src[k]) : v !== src[k]) issues.push(`${k}: clamped`);
       out[k] = v;
     }
   }

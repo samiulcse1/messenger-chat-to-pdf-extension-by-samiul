@@ -93,6 +93,12 @@ async function render() {
   document.querySelector('.side').classList.toggle('locked', running); // চলার সময় ব্যাখ্যা লুকানো (জায়গা বাঁচে, scroll নয়)
   const sp = (runArgs && runArgs.pace && runArgs.pace.speed) || (saved && saved.speed) || 'balanced';
   for (const b of document.querySelectorAll('[data-speed]')) { b.classList.toggle('on', b.dataset.speed === sp); b.disabled = running || !!busy; }
+  // তারিখ সীমা (এই chat-এর জন্য আলাদা মনে থাকে)
+  const until = (saved && saved.untilByChat && saved.untilByChat[thread]) || '';
+  if (document.activeElement !== $('until')) $('until').value = until;
+  $('until').disabled = running || !!busy || !thread;
+  $('untilClear').disabled = running || !!busy || !until;
+  $('untilSub').textContent = until ? t('o_until_on', { date: new Date(until + 'T00:00:00').toLocaleDateString(FBX_LANG === 'en' ? 'en-GB' : 'bn-BD', { dateStyle: 'medium' }) }) : t('o_until_all');
   const pi = running && s.pace;
   $('speedSub').textContent = pi && pi.m > 1.05 ? t('sp_live_slow', { m: pi.m.toFixed(1) }) : pi && pi.latMs ? t('sp_live', { ms: pi.latMs }) : t('sp_' + sp + '_sub');
   const canResume = stored > 0;
@@ -149,6 +155,18 @@ function setBusy(kind) {
     $(id).checked = saved[id];
     $(id).onchange = async () => { saved = await FBX_patchSettings({ [id]: $(id).checked }); };
   }
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  $('until').max = today();
+  const setUntil = async (v) => {
+    const map = { ...(saved.untilByChat || {}) };
+    if (v && v > today()) { v = ''; warn('o_until_bad'); } // cross-check: ভবিষ্যতের তারিখ = কিছুই তোলা যেত না
+    else if (warnKey === 'o_until_bad') warn(null);
+    if (v) map[thread] = v; else delete map[thread];
+    saved = await FBX_patchSettings({ untilByChat: map });
+    render();
+  };
+  $('until').onchange = () => setUntil($('until').value);
+  $('untilClear').onclick = () => setUntil('');
   for (const b of document.querySelectorAll('[data-speed]')) {
     b.onclick = async () => { if (b.disabled) return; saved = await FBX_patchSettings({ speed: b.dataset.speed }); render(); };
   }
@@ -157,7 +175,7 @@ function setBusy(kind) {
   $('start').onclick = async () => {
     setBusy('start');
     if (!(await send('status'))) { setBusy(null); return; } // engine আছে কিনা (না থাকলে inject)
-    const args = { resume: $('resume').checked, speed: saved.speed, fetchPhotos: $('fetchPhotos').checked, fetchVoice: $('fetchVoice').checked, guard: $('guard').checked };
+    const args = { resume: $('resume').checked, speed: saved.speed, until: (saved.untilByChat || {})[thread] || '', fetchPhotos: $('fetchPhotos').checked, fetchVoice: $('fetchVoice').checked, guard: $('guard').checked };
     const r = await chrome.runtime.sendMessage({ from: 'popup', type: 'start', tabId: tab.id, thread, args });
     if (!r || !r.ok) { warn('w_startFail'); setBusy(null); }
     resumeTouched = false;

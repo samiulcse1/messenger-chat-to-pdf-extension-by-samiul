@@ -48,15 +48,20 @@
         <span id="stored" class="num">0</span>
         <span class="range"><span id="oldest">–</span> → <span id="newest">–</span></span>
       </div>
-      <div class="card c1"><span class="k" data-i18n="s_elapsed"></span><span id="elapsed" class="v">–</span></div>
-      <div class="card c2"><span class="k" data-i18n="s_batches"></span><span id="batches" class="v">0</span></div>
+      <div class="card c1 third"><span class="k" data-i18n="s_elapsed"></span><span id="elapsed" class="v">–</span></div>
+      <div class="card c2 third"><span class="k" data-i18n="s_batches"></span><span id="batches" class="v">0</span></div>
+      <div class="card c6 third"><span class="k" data-i18n="s_heap"></span><span id="heap" class="v">–</span></div>
       <div class="card c3 wide"><span class="k" data-i18n="s_media"></span><span id="media" class="v">–</span></div>
       <div class="card c4"><span class="k" data-i18n="s_missing"></span><span id="missing" class="v">0</span></div>
       <div class="card c5"><span class="k" data-i18n="s_resumed"></span><span id="resumed" class="v">0</span></div>
-      <div class="card c6 wide"><span class="k" data-i18n="s_heap"></span><span id="heap" class="v">–</span></div>
-      <div class="card wide2 speedcard"><span><b data-i18n="o_speed"></b>
-        <span class="seg"><button data-speed="safe" data-i18n="sp_safe"></button><button data-speed="balanced" data-i18n="sp_balanced"></button><button data-speed="fast" data-i18n="sp_fast"></button></span>
-        <em id="speedSub"></em></span></div>
+      <!-- run plan: গতি + তারিখ সীমা (এক card-এ, জায়গা বাঁচাতে) -->
+      <div class="plan">
+        <div class="prow"><b data-i18n="o_speed"></b>
+          <span class="seg"><button data-speed="safe" data-i18n="sp_safe"></button><button data-speed="balanced" data-i18n="sp_balanced"></button><button data-speed="fast" data-i18n="sp_fast"></button></span></div>
+        <em id="speedSub"></em>
+        <div class="prow"><b data-i18n="o_until"></b><input type="date" id="until"><button id="untilClear" class="mini" data-i18n="o_until_clear"></button></div>
+        <em id="untilSub"></em>
+      </div>
     </section>
 
     <section class="side">
