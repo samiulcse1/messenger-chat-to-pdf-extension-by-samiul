@@ -667,6 +667,7 @@
     voiceFails: 0,
     voiceNote: '',
     voicePauseUntil: 0,
+    pace: null,
   };
   function resetState() {
     state.seen.clear(); state.names = {}; state.oldestMs = state.newestMs = null; state.batches = 0;
@@ -877,7 +878,19 @@
   }
 
   // ------------------------------------------------------------ main loop
-  async function run({ fromBottom = true, fetchPhotos, fetchVoice, fetchMedia = true, guard = false, resumeBeforeMs = null, resumed = 0, timeoutMs = 10000, maxMisses = 4 } = {}) {
+  // pace = গতির profile (background দেয়: lib/settings.js FBX_PACE); না এলে balanced
+  const PACE_DEFAULT = { minDelay: 200, maxDelay: 500, timeoutMs: 10000, maxMisses: 4, speed: 'balanced' };
+  function cleanPace(p) {
+    const o = { ...PACE_DEFAULT };
+    if (p && typeof p === 'object') for (const k of ['minDelay', 'maxDelay', 'timeoutMs', 'maxMisses']) if (Number.isFinite(p[k]) && p[k] > 0) o[k] = p[k];
+    if (o.maxDelay < o.minDelay) o.maxDelay = o.minDelay;
+    o.timeoutMs = Math.min(Math.max(o.timeoutMs, 3000), 60000); o.maxMisses = Math.min(Math.max(Math.round(o.maxMisses), 2), 10);
+    if (p && typeof p.speed === 'string') o.speed = p.speed;
+    return o;
+  }
+  async function run({ fromBottom = true, fetchPhotos, fetchVoice, fetchMedia = true, guard = false, resumeBeforeMs = null, resumed = 0, pace = null } = {}) {
+    state.pace = cleanPace(pace);
+    const { timeoutMs, maxMisses } = state.pace;
     if (state.status === 'running') return;
     const thread = threadFromUrl();
     if (!thread) { state.status = 'error'; state.note = 'কোনো chat খোলা নেই (URL-এ /t/… নেই)'; sendStatus(); return; }
@@ -966,7 +979,7 @@
       }
       sendStatus();
       // jitter; reload-এর পর আগে তোলা অংশ পার হওয়ার সময় ছোট বিরতি (দ্রুত ফেরা)
-      await sleep(state.resumeBeforeMs ? 60 + Math.random() * 60 : 200 + Math.random() * 300);
+      await sleep(state.resumeBeforeMs ? 60 + Math.random() * 60 : state.pace.minDelay + Math.random() * (state.pace.maxDelay - state.pace.minDelay));
     }
     if (state.stop && state.status === 'running') { state.status = 'stopped'; state.note = 'ব্যবহারকারী থামিয়েছে'; }
     clearInterval(hb);

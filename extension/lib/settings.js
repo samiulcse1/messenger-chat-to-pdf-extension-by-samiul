@@ -8,7 +8,21 @@ const FBX_SETTINGS_SCHEMA = {
   fetchPhotos: { type: 'bool', def: true },
   fetchVoice: { type: 'bool', def: false },
   guard: { type: 'bool', def: true },
+  speed: { type: 'enum', values: ['safe', 'balanced', 'fast'], def: 'balanced' },
 };
+
+// গতির profile → engine-এর আসল মান। ভিত্তি (probe-এ মাপা): FB প্রতি batch-এ ~১৫টা message দেয়,
+// উত্তর আসে 250–900ms-এ। batch-এর মাঝের বিরতি (delay) কম হলে দ্রুত, কিন্তু FB "going too fast" দেখাতে পারে।
+//  safe     = মানুষের মতো ধীর (দীর্ঘ run, block-এর ঝুঁকি সবচেয়ে কম)
+//  balanced = এখনকার default (v0.9 পর্যন্ত এটাই ছিল)
+//  fast     = FB-এর উত্তরের সময়ের কাছাকাছি; ছোট chat বা দ্রুত দরকার হলে
+// timeoutMs = একটা batch-এর জন্য প্রথম অপেক্ষা (miss হলে দ্বিগুণ হয়, সর্বোচ্চ 60s); maxMisses = কতবার খালি এলে "stalled"
+const FBX_PACE = {
+  safe: { minDelay: 600, maxDelay: 1200, timeoutMs: 15000, maxMisses: 5 },
+  balanced: { minDelay: 200, maxDelay: 500, timeoutMs: 10000, maxMisses: 4 },
+  fast: { minDelay: 60, maxDelay: 180, timeoutMs: 8000, maxMisses: 4 },
+};
+function FBX_paceOf(speed) { return { ...(FBX_PACE[speed] || FBX_PACE.balanced), speed: FBX_PACE[speed] ? speed : 'balanced' }; }
 
 function FBX_defaultSettings() {
   const o = { _v: FBX_SETTINGS_VERSION };

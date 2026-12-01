@@ -104,6 +104,8 @@ async function detachDebugger(tabId) {
 // (media আবার নয়), তারপর স্বাভাবিক তোলা। page আগে থেকেই উপরে থাকলে নিচে নামে না (fromBottom false)।
 async function resolveStartArgs(thread, args) {
   const a = { ...args };
+  a.pace = FBX_paceOf(a.speed); // popup শুধু নাম পাঠায়; সংখ্যা এক জায়গা থেকে (lib/settings.js)
+  delete a.speed;
   if (a.resume) {
     const oldest = await FBX_DB.oldestTs(thread).catch(() => null);
     if (oldest) { a.fromBottom = false; a.resumeBeforeMs = oldest; } else a.fromBottom = true;

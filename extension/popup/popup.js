@@ -90,6 +90,10 @@ async function render() {
     else if (!running && saved) $(id).checked = saved[id];
   }
   $('optLock').hidden = !running;
+  document.querySelector('.side').classList.toggle('locked', running); // চলার সময় ব্যাখ্যা লুকানো (জায়গা বাঁচে, scroll নয়)
+  const sp = (runArgs && runArgs.pace && runArgs.pace.speed) || (saved && saved.speed) || 'balanced';
+  for (const b of document.querySelectorAll('[data-speed]')) { b.classList.toggle('on', b.dataset.speed === sp); b.disabled = running || !!busy; }
+  $('speedSub').textContent = t('sp_' + sp + '_sub');
   const canResume = stored > 0;
   $('resume').disabled = running || !!busy || !canResume;
   if (!canResume && $('resume').checked) $('resume').checked = false;
@@ -144,12 +148,15 @@ function setBusy(kind) {
     $(id).checked = saved[id];
     $(id).onchange = async () => { saved = await FBX_patchSettings({ [id]: $(id).checked }); };
   }
+  for (const b of document.querySelectorAll('[data-speed]')) {
+    b.onclick = async () => { if (b.disabled) return; saved = await FBX_patchSettings({ speed: b.dataset.speed }); render(); };
+  }
   // Start/Stop background-এর মাধ্যমে (reload হলে resume, guard, log সব সেখানে)
   $('resume').onchange = () => { resumeTouched = true; };
   $('start').onclick = async () => {
     setBusy('start');
     if (!(await send('status'))) { setBusy(null); return; } // engine আছে কিনা (না থাকলে inject)
-    const args = { resume: $('resume').checked, fetchPhotos: $('fetchPhotos').checked, fetchVoice: $('fetchVoice').checked, guard: $('guard').checked };
+    const args = { resume: $('resume').checked, speed: saved.speed, fetchPhotos: $('fetchPhotos').checked, fetchVoice: $('fetchVoice').checked, guard: $('guard').checked };
     const r = await chrome.runtime.sendMessage({ from: 'popup', type: 'start', tabId: tab.id, thread, args });
     if (!r || !r.ok) { warn('w_startFail'); setBusy(null); }
     resumeTouched = false;
