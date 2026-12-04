@@ -1,8 +1,21 @@
-# ChatKeep – Chat History to PDF
+# ChatKeep – Messenger Chat Export to PDF
 
 A Chrome extension (Manifest V3) that exports an entire Facebook Messenger conversation, including text, photos, stickers, emoji, voice notes, videos, replies, reactions and exact timestamps, into **one** searchable, Messenger-styled PDF.
 
-> **Status:** 🚧 Beta (v0.12): preparing for the Chrome Web Store as **ChatKeep**. All planned features are built. Capture and media have been verified on live chats (including end-to-end encrypted ones); the reload guard and the full PDF pipeline still need a long real-world run.
+> **Status:** ✅ **Live on the Chrome Web Store** (v0.13.3) as **ChatKeep**, published Dec 2, 2026. Capture and media are verified on live chats, including end-to-end encrypted ones.
+
+## 🏆 Milestone: published on the Chrome Web Store
+
+My first Chrome extension passed Google's review and went **public on December 2, 2026**.
+
+| | |
+|---|---|
+| ✅ **Status** | Published, public |
+| ⭐ **Rating** | 5.0 |
+| 🌍 **First installs** | Within **2 days** of launch, from 🇷🇴 Romania (53%), 🇺🇸 United States (21%), 🇩🇪 Germany (11%) and other countries (16%) |
+| 🛠️ **Built** | From scratch: capture engine, reload guard, chunked PDF pipeline, EN/বাংলা UI |
+
+A small win, after many late nights, and the first of many. ✨
 
 ---
 
@@ -75,7 +88,7 @@ extension/             the Chrome extension (MV3)
 
 ## Using the extension
 
-1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the `extension/` folder.
+1. Install **ChatKeep** from the Chrome Web Store (search "ChatKeep Messenger Chat Export to PDF"). For development: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the `extension/` folder.
 2. Open a conversation at `facebook.com/messages/t/<id>` (or `/messages/e2ee/t/<id>`). If the popup asks, click **Reload page**.
 3. Click the extension icon, check the settings, then **Start**. Keep the tab visible and don't scroll in it; closing the popup is fine.
 4. When it finishes (or after **Stop**), click **View chat / Download PDF**, then **Download PDF**. One file goes to Downloads.
@@ -125,6 +138,7 @@ The probe outputs only structure: key names, value types, lengths, timestamps an
 | 4 | Cover, attachments, page numbers, themes, EN/বাংলা | ✅ done |
 | 4.5 | Settings: schema and validation, speed profiles, adaptive pacing, preflight checks, suggestions | ✅ built (v0.10) · ⏳ live-run test pending |
 | 5 | Jump-to-position resume via search (only if needed) | 💤 not planned yet |
+| 6 | Chrome Web Store release | ✅ published Dec 2, 2026 (v0.13.3) |
 
 ## Privacy & disclaimer
 
